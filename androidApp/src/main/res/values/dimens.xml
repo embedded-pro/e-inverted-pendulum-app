@@ -5,4 +5,7 @@
     <dimen name="bar_width">4dp</dimen>
     <dimen name="bar_step">5dp</dimen>
     <dimen name="bar_gap">2dp</dimen>
+    <dimen name="arm_size">96dp</dimen>
+    <dimen name="gauge_size">180dp</dimen>
+    <dimen name="bar_height">12dp</dimen>
 </resources>
