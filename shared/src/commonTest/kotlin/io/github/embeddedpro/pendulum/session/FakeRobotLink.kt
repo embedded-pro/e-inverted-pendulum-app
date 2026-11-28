@@ -10,8 +10,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformWhile
 
 class FakeRobotLink : RobotLink {
     override val state = MutableStateFlow<LinkState>(LinkState.Idle())
@@ -34,7 +33,7 @@ class FakeRobotLink : RobotLink {
     var disconnects = 0
         private set
 
-    private val notified = MutableSharedFlow<Pair<CharacteristicId, ByteArray>>(extraBufferCapacity = 64)
+    private val notified = MutableSharedFlow<Pair<CharacteristicId, ByteArray>?>(extraBufferCapacity = 64)
 
     fun ready(
         mtu: Int = 247,
@@ -48,6 +47,11 @@ class FakeRobotLink : RobotLink {
         vararg bytes: Int,
     ) {
         notified.tryEmit(id to ByteArray(bytes.size) { bytes[it].toByte() })
+    }
+
+    /** Ends every notification stream, as a lost link does, without changing [state]. */
+    fun endNotifications() {
+        notified.tryEmit(null)
     }
 
     override suspend fun read(id: CharacteristicId): TransportResult<ByteArray> {
@@ -71,7 +75,12 @@ class FakeRobotLink : RobotLink {
         subscriptions += id
         log += "subscribe"
         if (id in failingSubscriptions) return TransportResult.Failure(TransportError.OPERATION_FAILED)
-        return TransportResult.Success(notified.filter { it.first == id }.map { it.second })
+        return TransportResult.Success(
+            notified.transformWhile { notification ->
+                if (notification?.first == id) emit(notification.second)
+                notification != null
+            },
+        )
     }
 
     override fun sendMotion(value: ByteArray) {

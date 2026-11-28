@@ -23,6 +23,12 @@ data class MotionCommand(
         /** Largest yaw rate the robot accepts in either direction, in rad/s. */
         const val YAW_RATE_LIMIT = 1.6f
 
+        /** Rate at which the robot decays its velocity setpoint after its command timeout, in m/s². */
+        const val VELOCITY_DECAY = 0.5f
+
+        /** Rate at which the robot decays its yaw rate setpoint after its command timeout, in rad/s². */
+        const val YAW_RATE_DECAY = 1.6f
+
         private const val SIZE = 8
     }
 }
