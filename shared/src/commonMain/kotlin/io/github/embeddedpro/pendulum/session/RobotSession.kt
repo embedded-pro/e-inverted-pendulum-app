@@ -5,6 +5,9 @@ import io.github.embeddedpro.pendulum.link.LinkState
 import io.github.embeddedpro.pendulum.link.RobotLink
 import io.github.embeddedpro.pendulum.link.TransportResult
 import io.github.embeddedpro.pendulum.protocol.CodecResult
+import io.github.embeddedpro.pendulum.protocol.Coded
+import io.github.embeddedpro.pendulum.protocol.CommandOutcome
+import io.github.embeddedpro.pendulum.protocol.ModeCommand
 import io.github.embeddedpro.pendulum.protocol.ModeState
 import io.github.embeddedpro.pendulum.protocol.ProtocolFeature
 import io.github.embeddedpro.pendulum.protocol.RobotService
@@ -23,7 +26,10 @@ import kotlinx.coroutines.launch
 private val MODE = CharacteristicId(RobotService.service, RobotService.mode)
 private val TELEMETRY = CharacteristicId(RobotService.service, RobotService.telemetry)
 
-/** The robot as the user interface sees it; see the robot session design. All work runs in [scope]. */
+/**
+ * The robot as the user interface sees it; see the robot session design. All work runs in [scope],
+ * which must run on one thread; call the commands from that thread too.
+ */
 class RobotSession(
     private val link: RobotLink,
     scope: CoroutineScope,
@@ -36,6 +42,32 @@ class RobotSession(
     init {
         scope.launch { link.state.collectLatest(::follow) }
     }
+
+    /** Sends [command] and reports the robot's outcome, read back from the mode value. Never retried. */
+    suspend fun command(command: ModeCommand): CommandResult {
+        if (ProtocolFeature.MODE !in mutableState.value.features) return CommandResult.NotUsable
+        val written = link.write(MODE, command.encode())
+        if (written is TransportResult.Failure) return CommandResult.Failed(written.error)
+        val frame =
+            when (val read = link.read(MODE)) {
+                is TransportResult.Failure -> return CommandResult.Failed(read.error)
+                is TransportResult.Success -> read.value
+            }
+        val mode = ModeState.decode(frame).valueOrNull() ?: return CommandResult.Unknown
+        showMode(mode)
+        return outcomeOf(mode, command)
+    }
+
+    private fun outcomeOf(
+        mode: ModeState,
+        command: ModeCommand,
+    ): CommandResult =
+        when {
+            mode.lastCommand != Coded.Known(command) -> CommandResult.Unknown
+            mode.outcome == Coded.Known(CommandOutcome.ACCEPTED) -> CommandResult.Accepted
+            mode.outcome == Coded.Known(CommandOutcome.REFUSED) -> CommandResult.Refused
+            else -> CommandResult.Unknown
+        }
 
     private suspend fun follow(linkState: LinkState) {
         val features = usableFeatures(linkState)

@@ -21,6 +21,7 @@ class FakeRobotLink : RobotLink {
     val subscriptions = mutableListOf<CharacteristicId>()
     val failingSubscriptions = mutableSetOf<CharacteristicId>()
     var readFailure: TransportError? = null
+    var writeFailure: TransportError? = null
 
     /** Reads and subscriptions, in the order they started. */
     val log = mutableListOf<String>()
@@ -57,6 +58,7 @@ class FakeRobotLink : RobotLink {
         id: CharacteristicId,
         value: ByteArray,
     ): TransportResult<Unit> {
+        writeFailure?.let { return TransportResult.Failure(it) }
         writes += id to value.toList()
         return TransportResult.Success(Unit)
     }
