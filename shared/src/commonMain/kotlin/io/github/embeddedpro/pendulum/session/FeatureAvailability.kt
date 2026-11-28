@@ -11,7 +11,7 @@ private const val CALIBRATION_MTU = 33
 private const val TUNING_MTU = 36
 
 /** Smallest attribute MTU that carries the largest value of [this] feature. */
-internal val ProtocolFeature.minimumMtu: Int
+val ProtocolFeature.minimumMtu: Int
     get() =
         when (this) {
             ProtocolFeature.MODE, ProtocolFeature.MOTION -> DEFAULT_MTU

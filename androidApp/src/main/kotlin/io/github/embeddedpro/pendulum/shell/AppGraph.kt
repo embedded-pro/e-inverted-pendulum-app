@@ -1,5 +1,7 @@
 package io.github.embeddedpro.pendulum.shell
 
+import io.github.embeddedpro.pendulum.connect.ConnectLink
+import io.github.embeddedpro.pendulum.connect.RobotConnectLink
 import io.github.embeddedpro.pendulum.link.LinkManager
 import io.github.embeddedpro.pendulum.link.RadioAvailability
 import io.github.embeddedpro.pendulum.link.Transport
@@ -26,4 +28,5 @@ class AppGraph(
     val link = LinkManager(transport, VersionCheck(), linkScope)
     val session = RobotSession(link, linkScope)
     val radio: StateFlow<RadioAvailability> = transport.availability
+    val connectLink: ConnectLink = RobotConnectLink(link, session)
 }

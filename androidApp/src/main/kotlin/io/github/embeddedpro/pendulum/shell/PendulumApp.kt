@@ -37,7 +37,7 @@ fun PendulumApp(graph: AppGraph) {
             bottomBar = { DestinationBar(navController) },
         ) { padding ->
             NavHost(navController, Destination.CONNECT.route, Modifier.padding(padding)) {
-                composable(Destination.CONNECT.route) { ConnectRoute(graph.radio, graph.link::scan) }
+                composable(Destination.CONNECT.route) { ConnectRoute(graph.radio, graph.connectLink) }
                 linkedScreen(Destination.DRIVE, shell.link, navController)
                 linkedScreen(Destination.TUNING, shell.link, navController)
                 linkedScreen(Destination.CALIBRATION, shell.link, navController)

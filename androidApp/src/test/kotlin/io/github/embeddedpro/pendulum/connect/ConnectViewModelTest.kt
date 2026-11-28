@@ -1,6 +1,9 @@
 package io.github.embeddedpro.pendulum.connect
 
+import io.github.embeddedpro.pendulum.link.Advertisement
+import io.github.embeddedpro.pendulum.link.LinkState
 import io.github.embeddedpro.pendulum.link.RadioAvailability
+import io.github.embeddedpro.pendulum.session.SessionState
 import io.github.embeddedpro.pendulum.shell.PermissionState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -13,10 +16,33 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+private class FakeConnectLink : ConnectLink {
+    override val session = MutableStateFlow(SessionState(link = LinkState.Idle()))
+    override val scanResults = MutableStateFlow<List<Advertisement>>(emptyList())
+    val actions = mutableListOf<String>()
+
+    override fun scan() {
+        actions += "scan"
+    }
+
+    override fun stopScan() {
+        actions += "stop"
+    }
+
+    override fun connect(address: String) {
+        actions += "connect $address"
+    }
+
+    override fun disconnect() {
+        actions += "disconnect"
+    }
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConnectViewModelTest {
     private val radio = MutableStateFlow(RadioAvailability.AVAILABLE)
-    private var scans = 0
+    private val link = FakeConnectLink()
+    private val scans get() = link.actions.count { it == "scan" }
 
     @BeforeTest
     fun setUp() {
@@ -28,7 +54,7 @@ class ConnectViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel(granted: Boolean = false) = ConnectViewModel(radio, granted) { scans++ }
+    private fun viewModel(granted: Boolean = false) = ConnectViewModel(radio, granted, link)
 
     @Test
     fun scanWithoutPermissionAsksForIt() {
@@ -132,5 +158,35 @@ class ConnectViewModelTest {
     @Test
     fun grantedPermissionWithRadioOnHasNoNotice() {
         assertEquals(Notice.NONE, viewModel(granted = true).state.value.notice)
+    }
+
+    @Test
+    fun stopEndsTheScan() {
+        viewModel().onStop()
+
+        assertEquals(listOf("stop"), link.actions)
+    }
+
+    @Test
+    fun tappedRobotIsLinked() {
+        viewModel().onRobot("02:00:00:00:00:01")
+
+        assertEquals(listOf("connect 02:00:00:00:00:01"), link.actions)
+    }
+
+    @Test
+    fun disconnectEndsTheLink() {
+        viewModel().onDisconnect()
+
+        assertEquals(listOf("disconnect"), link.actions)
+    }
+
+    @Test
+    fun linkPhaseFollowsTheSession() {
+        val viewModel = viewModel()
+
+        link.session.value = SessionState(link = LinkState.Scanning)
+
+        assertEquals(ConnectPhase.Scanning(emptyList()), viewModel.state.value.phase)
     }
 }
