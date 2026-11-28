@@ -24,6 +24,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.github.embeddedpro.pendulum.R
 import io.github.embeddedpro.pendulum.connect.ConnectRoute
+import io.github.embeddedpro.pendulum.drive.DriveRoute
 import kotlinx.coroutines.flow.StateFlow
 
 @Composable
@@ -38,9 +39,13 @@ fun PendulumApp(graph: AppGraph) {
         ) { padding ->
             NavHost(navController, Destination.CONNECT.route, Modifier.padding(padding)) {
                 composable(Destination.CONNECT.route) { ConnectRoute(graph.radio, graph.connectLink) }
-                linkedScreen(Destination.DRIVE, shell.link, navController)
-                linkedScreen(Destination.TUNING, shell.link, navController)
-                linkedScreen(Destination.CALIBRATION, shell.link, navController)
+                linkedScreen(Destination.DRIVE, shell.link, navController) { DriveRoute(graph.driveSession) }
+                linkedScreen(Destination.TUNING, shell.link, navController) { ScreenTitle(Destination.TUNING) }
+                linkedScreen(
+                    Destination.CALIBRATION,
+                    shell.link,
+                    navController,
+                ) { ScreenTitle(Destination.CALIBRATION) }
             }
         }
     }
@@ -50,12 +55,13 @@ private fun NavGraphBuilder.linkedScreen(
     destination: Destination,
     links: StateFlow<LinkIndicator>,
     navController: NavHostController,
+    content: @Composable () -> Unit,
 ) {
     composable(destination.route) {
         val link by links.collectAsStateWithLifecycle()
-        NeedsLinkScreen(destination, ready = link == LinkIndicator.READY) {
+        NeedsLinkScreen(destination, ready = link == LinkIndicator.READY, onOpenConnect = {
             navController.openDestination(Destination.CONNECT)
-        }
+        }, content)
     }
 }
 
