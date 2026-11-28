@@ -50,6 +50,9 @@ class RobotSession(
     /** Strategies and parameters; refused before sending when tuning is not usable. */
     val tuning = TuningService(link) { ProtocolFeature.TUNING in mutableState.value.features }
 
+    /** Calibration values; refused before sending when calibration is not usable. */
+    val calibration = CalibrationService(link) { ProtocolFeature.CALIBRATION in mutableState.value.features }
+
     init {
         scope.launch { link.state.collectLatest(::follow) }
     }
