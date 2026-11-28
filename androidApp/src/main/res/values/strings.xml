@@ -1,4 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Pendulum</string>
+    <string name="screen_connect">Connect</string>
+    <string name="screen_drive">Drive</string>
+    <string name="screen_tuning">Tuning</string>
+    <string name="screen_calibration">Calibration</string>
+    <string name="link_not_connected">Not connected</string>
+    <string name="link_connecting">Connecting</string>
+    <string name="link_ready">Ready</string>
+    <string name="link_reconnecting">Reconnecting</string>
+    <string name="needs_link">Connect to a robot to use this screen.</string>
+    <string name="open_connect">Open Connect</string>
+    <string name="scan">Scan</string>
+    <string name="open_settings">Open settings</string>
+    <string name="notice_permission_denied">The app needs the nearby devices permission to find the robot. Tap Scan to allow it.</string>
+    <string name="notice_permission_blocked">The nearby devices permission is off. Allow it in the app settings to find the robot.</string>
+    <string name="notice_radio_off">Bluetooth is off. Tap Scan to turn it on.</string>
+    <string name="notice_unsupported">Bluetooth is not available in this build of the app.</string>
 </resources>
