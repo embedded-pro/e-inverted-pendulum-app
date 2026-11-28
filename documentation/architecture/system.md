@@ -2,7 +2,7 @@
 title: "System Architecture"
 type: architecture
 status: draft
-version: 0.1.0
+version: 0.2.0
 component: "system"
 date: 2026-11-28
 ---
@@ -12,7 +12,7 @@ date: 2026-11-28
 | Title     | System Architecture |
 | Type      | architecture        |
 | Status    | draft               |
-| Version   | 0.1.0               |
+| Version   | 0.2.0               |
 | Component | system              |
 | Date      | 2026-11-28          |
 
@@ -127,8 +127,9 @@ sequenceDiagram
 
 ## Decisions
 
-| # | Decision                  | Options                                            | Status                           |
-|---|---------------------------|----------------------------------------------------|----------------------------------|
-| 1 | Language and code sharing | Android-only Kotlin; Kotlin Multiplatform; Flutter | decided: Kotlin Multiplatform    |
-| 2 | Android UI toolkit        | Jetpack Compose; Android views                     | decided: Jetpack Compose         |
-| 3 | Distribution              | Google Play; side-loaded APK                       | decided: Google Play, production |
+| # | Decision                    | Options                                             | Status                                              |
+|---|-----------------------------|-----------------------------------------------------|-----------------------------------------------------|
+| 1 | Language and code sharing   | Android-only Kotlin; Kotlin Multiplatform; Flutter  | decided: Kotlin Multiplatform                       |
+| 2 | Android UI toolkit          | Jetpack Compose; Android views                      | decided: Jetpack Compose                            |
+| 3 | Distribution                | Google Play; side-loaded APK                        | decided: Google Play, production                    |
+| 4 | Screen state and navigation | AndroidX ViewModel and Navigation Compose; own code | proposed: AndroidX ViewModel and Navigation Compose |
