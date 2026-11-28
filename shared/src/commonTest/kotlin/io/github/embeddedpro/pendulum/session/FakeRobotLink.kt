@@ -21,9 +21,13 @@ class FakeRobotLink : RobotLink {
     val subscriptions = mutableListOf<CharacteristicId>()
     val failingSubscriptions = mutableSetOf<CharacteristicId>()
     var readFailure: TransportError? = null
+    var writeFailure: TransportError? = null
 
     /** Reads and subscriptions, in the order they started. */
     val log = mutableListOf<String>()
+
+    /** Values returned by the next reads of a characteristic, before [values]. */
+    val scriptedReads = mutableMapOf<CharacteristicId, ArrayDeque<ByteArray>>()
 
     /** When set, a read waits until the test completes it. */
     var readGate: CompletableDeferred<Unit>? = null
@@ -50,6 +54,7 @@ class FakeRobotLink : RobotLink {
         log += "read"
         readGate?.await()
         readFailure?.let { return TransportResult.Failure(it) }
+        scriptedReads[id]?.removeFirstOrNull()?.let { return TransportResult.Success(it) }
         return values[id]?.let { TransportResult.Success(it) } ?: TransportResult.Failure(TransportError.NOT_FOUND)
     }
 
@@ -57,6 +62,7 @@ class FakeRobotLink : RobotLink {
         id: CharacteristicId,
         value: ByteArray,
     ): TransportResult<Unit> {
+        writeFailure?.let { return TransportResult.Failure(it) }
         writes += id to value.toList()
         return TransportResult.Success(Unit)
     }
