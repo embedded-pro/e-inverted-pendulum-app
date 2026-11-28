@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.embeddedpro.pendulum.R
 import io.github.embeddedpro.pendulum.session.TuningResult
 import io.github.embeddedpro.pendulum.shell.errorText
+import java.util.Locale
 
 private const val SLIDER_STEPS = 99
 private const val VALUE_FORMAT = "%.3g"
@@ -64,7 +65,7 @@ private fun FailedView(
     phase: TuningPhase.Failed,
     onLoadAgain: () -> Unit,
 ) {
-    Text(stringResource(R.string.tuning_load_failed, messageText(phase.reason)))
+    Text(stringResource(R.string.tuning_load_failed, reasonText(phase.reason)))
     Button(onClick = onLoadAgain) { Text(stringResource(R.string.tuning_load_again)) }
 }
 
@@ -106,7 +107,7 @@ private fun ParameterCard(
         Column(modifier = Modifier.padding(dimensionResource(R.dimen.gutter))) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(parameter.description.name, style = MaterialTheme.typography.titleMedium)
-                Text(VALUE_FORMAT.format(parameter.shown))
+                Text(formatted(parameter.shown))
             }
             Slider(
                 value = parameter.shown,
@@ -117,19 +118,31 @@ private fun ParameterCard(
                 enabled = enabled && !parameter.writing,
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(VALUE_FORMAT.format(range.minimum), style = MaterialTheme.typography.bodySmall)
-                Text(VALUE_FORMAT.format(range.maximum), style = MaterialTheme.typography.bodySmall)
+                Text(formatted(range.minimum), style = MaterialTheme.typography.bodySmall)
+                Text(formatted(range.maximum), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
 }
 
 @Composable
-private fun messageText(message: TuningResult.NotDone): String =
-    when (message) {
-        is TuningResult.Refused -> stringResource(R.string.tuning_refused)
-        TuningResult.NotUsable -> stringResource(R.string.tuning_not_usable)
-        TuningResult.OutOfRange -> stringResource(R.string.tuning_out_of_range)
-        is TuningResult.Failed -> stringResource(R.string.tuning_failed, stringResource(errorText(message.error)))
-        is TuningResult.Malformed -> stringResource(R.string.tuning_malformed)
+private fun messageText(message: TuningMessage): String {
+    val template =
+        when (message.action) {
+            TuningAction.SELECT -> R.string.tuning_select_failed
+            TuningAction.WRITE -> R.string.tuning_write_failed
+        }
+    return stringResource(template, reasonText(message.result))
+}
+
+@Composable
+private fun reasonText(result: TuningResult.NotDone): String =
+    when (result) {
+        is TuningResult.Refused -> stringResource(R.string.reason_refused)
+        TuningResult.NotUsable -> stringResource(R.string.reason_not_usable)
+        TuningResult.OutOfRange -> stringResource(R.string.reason_out_of_range)
+        is TuningResult.Failed -> stringResource(errorText(result.error))
+        is TuningResult.Malformed -> stringResource(R.string.reason_malformed)
     }
+
+private fun formatted(value: Float): String = String.format(Locale.getDefault(), VALUE_FORMAT, value)

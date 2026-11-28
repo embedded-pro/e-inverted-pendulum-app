@@ -28,6 +28,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -44,13 +45,18 @@ private class FakeTuning : TuningPort {
     var selectResult: TuningResult<Unit> = TuningResult.Done(Unit)
     var writeResult: TuningResult<Float>? = null
     var writeGate: CompletableDeferred<Unit>? = null
+    var selectGate: CompletableDeferred<Unit>? = null
     val calls = mutableListOf<String>()
 
     override suspend fun strategies() = strategies.also { calls += "strategies" }
 
     override suspend fun parameters() = parameters.also { calls += "parameters" }
 
-    override suspend fun select(strategy: Int) = selectResult.also { calls += "select $strategy" }
+    override suspend fun select(strategy: Int): TuningResult<Unit> {
+        calls += "select $strategy"
+        selectGate?.await()
+        return selectResult
+    }
 
     override suspend fun write(
         parameter: ParameterDescription,
@@ -209,7 +215,10 @@ class TuningViewModelTest {
             viewModel.onSelect(1)
             runCurrent()
 
-            assertEquals(TuningResult.Refused(Coded.Known(TuningStatus.REFUSED)), viewModel.state.value.message)
+            assertEquals(
+                TuningMessage(TuningAction.SELECT, TuningResult.Refused(Coded.Known(TuningStatus.REFUSED))),
+                viewModel.state.value.message,
+            )
         }
 
     @Test
@@ -334,7 +343,10 @@ class TuningViewModelTest {
             viewModel.onSlideEnd(0)
             runCurrent()
 
-            assertEquals(TuningResult.Failed(TransportError.TIMEOUT), viewModel.state.value.message)
+            assertEquals(
+                TuningMessage(TuningAction.WRITE, TuningResult.Failed(TransportError.TIMEOUT)),
+                viewModel.state.value.message,
+            )
         }
 
     @Test
@@ -373,5 +385,175 @@ class TuningViewModelTest {
             runCurrent()
 
             assertNull(viewModel.state.value.message)
+        }
+
+    @Test
+    fun refusedSelectKeepsThePreviousStrategy() =
+        runTest(dispatcher) {
+            tuning.selectResult = TuningResult.Refused(Coded.Known(TuningStatus.REFUSED))
+            val viewModel = TuningViewModel(tuning)
+            ready()
+            runCurrent()
+
+            viewModel.onSelect(1)
+            runCurrent()
+
+            assertEquals(0, shown(viewModel).strategies.active)
+        }
+
+    @Test
+    fun refusedSelectEndsTheSelection() =
+        runTest(dispatcher) {
+            tuning.selectResult = TuningResult.Refused(Coded.Known(TuningStatus.REFUSED))
+            val viewModel = TuningViewModel(tuning)
+            ready()
+            runCurrent()
+
+            viewModel.onSelect(1)
+            runCurrent()
+
+            assertFalse(shown(viewModel).selecting)
+        }
+
+    @Test
+    fun releaseWhileSelectingWritesNothing() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            tuning.selectGate = gate
+            val viewModel = TuningViewModel(tuning)
+            ready()
+            runCurrent()
+            viewModel.onSelect(1)
+            runCurrent()
+
+            viewModel.onSlide(0, 30.0f)
+            viewModel.onSlideEnd(0)
+            runCurrent()
+
+            assertEquals(emptyList(), tuning.calls.filter { it.startsWith("write") })
+        }
+
+    @Test
+    fun releaseWhileArmedReturnsToTheRobotValue() =
+        runTest(dispatcher) {
+            val viewModel = TuningViewModel(tuning)
+            ready()
+            runCurrent()
+            viewModel.onSlide(0, 30.0f)
+            ready(RobotMode.ARMED)
+            runCurrent()
+
+            viewModel.onSlideEnd(0)
+            runCurrent()
+
+            assertEquals(20.0f, shown(viewModel).parameters[0].shown)
+        }
+
+    @Test
+    fun refusedWriteWithoutAHeldValueShowsTheLastKnownValue() =
+        runTest(dispatcher) {
+            tuning.writeResult = TuningResult.Refused(Coded.Known(TuningStatus.INVALID_REQUEST))
+            val viewModel = TuningViewModel(tuning)
+            ready()
+            runCurrent()
+            viewModel.onSlide(0, 30.0f)
+
+            viewModel.onSlideEnd(0)
+            runCurrent()
+
+            assertEquals(20.0f, shown(viewModel).parameters[0].shown)
+        }
+
+    @Test
+    fun writeReplyAfterANewLinkIsIgnored() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            tuning.writeGate = gate
+            tuning.writeResult = TuningResult.Done(45.0f)
+            val viewModel = TuningViewModel(tuning)
+            ready()
+            runCurrent()
+            viewModel.onSlide(0, 45.0f)
+            viewModel.onSlideEnd(0)
+            runCurrent()
+            tuning.state.value = SessionState(link = LinkState.Reconnecting(READY.address, 1))
+            runCurrent()
+            ready()
+            runCurrent()
+
+            gate.complete(Unit)
+            runCurrent()
+
+            assertEquals(20.0f, shown(viewModel).parameters[0].shown)
+        }
+
+    @Test
+    fun linkLossDuringAWriteLeavesNoMessage() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            tuning.writeGate = gate
+            tuning.writeResult = TuningResult.Failed(TransportError.DISCONNECTED)
+            val viewModel = TuningViewModel(tuning)
+            ready()
+            runCurrent()
+            viewModel.onSlide(0, 30.0f)
+            viewModel.onSlideEnd(0)
+            runCurrent()
+
+            tuning.state.value = SessionState(link = LinkState.Reconnecting(READY.address, 1))
+            runCurrent()
+            gate.complete(Unit)
+            runCurrent()
+
+            assertNull(viewModel.state.value.message)
+        }
+
+    @Test
+    fun selectReplyAfterLinkLossIsIgnored() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            tuning.selectGate = gate
+            val viewModel = TuningViewModel(tuning)
+            ready()
+            runCurrent()
+            viewModel.onSelect(1)
+            runCurrent()
+
+            tuning.state.value = SessionState(link = LinkState.Reconnecting(READY.address, 1))
+            runCurrent()
+            gate.complete(Unit)
+            runCurrent()
+
+            assertEquals(TuningPhase.NotUsable, viewModel.state.value.phase)
+        }
+
+    @Test
+    fun acceptedWriteClearsAnEarlierMessage() =
+        runTest(dispatcher) {
+            tuning.writeResult = TuningResult.Failed(TransportError.TIMEOUT)
+            val viewModel = TuningViewModel(tuning)
+            ready()
+            runCurrent()
+            viewModel.onSlideEnd(0)
+            runCurrent()
+            tuning.writeResult = null
+
+            viewModel.onSlideEnd(0)
+            runCurrent()
+
+            assertNull(viewModel.state.value.message)
+        }
+
+    @Test
+    fun loadAgainOutsideAFailureDoesNothing() =
+        runTest(dispatcher) {
+            val viewModel = TuningViewModel(tuning)
+            ready()
+            runCurrent()
+
+            viewModel.onLoadAgain()
+            runCurrent()
+
+            assertEquals(1, tuning.calls.count { it == "strategies" })
         }
 }

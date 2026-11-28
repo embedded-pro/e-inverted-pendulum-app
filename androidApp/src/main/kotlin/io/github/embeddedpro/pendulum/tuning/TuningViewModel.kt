@@ -60,27 +60,44 @@ sealed interface TuningPhase {
     ) : TuningPhase
 }
 
-/** [message] is the result of the last change that was not done. */
+/** What the operator was doing when a change was not done. */
+enum class TuningAction {
+    SELECT,
+    WRITE,
+}
+
+data class TuningMessage(
+    val action: TuningAction,
+    val result: TuningResult.NotDone,
+)
+
+/** [message] is the last change that was not done; it clears at the next change or load. */
 data class TuningState(
     val phase: TuningPhase,
     val armed: Boolean,
-    val message: TuningResult.NotDone?,
+    val message: TuningMessage?,
 )
 
 private data class Local(
     val phase: TuningPhase = TuningPhase.NotUsable,
-    val message: TuningResult.NotDone? = null,
+    val message: TuningMessage? = null,
 )
 
-/** Loading and changing the robot's tuning; see the tuning screen design. */
+/**
+ * Loading and changing the robot's tuning; see the tuning screen design. Every load, select and write
+ * runs in the work of one load; a new load or the loss of tuning cancels it, so no late reply lands.
+ */
 class TuningViewModel(
     private val tuning: TuningPort,
 ) : ViewModel() {
     private val local = MutableStateFlow(Local())
-    private var load: Job? = null
+    private var work = Job(viewModelScope.coroutineContext[Job])
 
     val state: StateFlow<TuningState> =
-        combine(tuning.state, local) { session, local -> TuningState(local.phase, isArmed(session), local.message) }
+        combine(
+            tuning.state,
+            local,
+        ) { session, current -> TuningState(current.phase, isArmed(session), current.message) }
             .stateIn(
                 viewModelScope,
                 SharingStarted.Eagerly,
@@ -90,44 +107,53 @@ class TuningViewModel(
     init {
         viewModelScope.launch {
             tuning.state.map(::canTune).distinctUntilChanged().collect { usable ->
-                if (usable) loadAll() else stopLoading()
+                if (usable) loadAll() else reset(Local())
             }
         }
     }
 
-    fun onLoadAgain() = loadAll()
+    fun onLoadAgain() {
+        if (local.value.phase is TuningPhase.Failed) loadAll()
+    }
 
     fun onSelect(strategy: Int) {
-        val shown = local.value.phase as? TuningPhase.Shown ?: return
+        val shown = shownPhase() ?: return
         if (state.value.armed || shown.selecting) return
-        setPhase(shown.copy(selecting = true))
-        viewModelScope.launch {
+        local.update { it.copy(phase = shown.copy(selecting = true), message = null) }
+        launchInWork {
             when (val result = tuning.select(strategy)) {
                 is TuningResult.Done -> loadAll()
-                is TuningResult.NotDone -> local.update { it.copy(phase = shown, message = result) }
+                is TuningResult.NotDone -> endSelect(result)
             }
         }
     }
 
-    /** The slider for [index] moved to [value]; nothing is written until [onSlideEnd]. */
+    /** The slider of parameter [index] moved to [value]; nothing is written until [onSlideEnd]. */
     fun onSlide(
         index: Int,
         value: Float,
     ) {
-        if (state.value.armed) return
+        if (!canChange()) return
         updateParameter(index) { if (it.writing) it else it.copy(shown = value) }
     }
 
+    /** The operator let go of the slider of parameter [index]: one write, or back to the robot's value. */
     fun onSlideEnd(index: Int) {
-        if (state.value.armed) return
-        val parameter = (local.value.phase as? TuningPhase.Shown)?.parameters?.getOrNull(index) ?: return
+        val parameter = shownPhase()?.parameters?.firstOrNull { it.description.index == index } ?: return
         if (parameter.writing) return
+        if (!canChange()) return updateParameter(index) { it.copy(shown = it.description.value) }
+        local.update { it.copy(message = null) }
         updateParameter(index) { it.copy(writing = true) }
-        viewModelScope.launch { finishWrite(index, parameter, tuning.write(parameter.description, parameter.shown)) }
+        launchInWork { endWrite(parameter, tuning.write(parameter.description, parameter.shown)) }
     }
 
-    private fun finishWrite(
-        index: Int,
+    private fun endSelect(result: TuningResult.NotDone) =
+        local.update { current ->
+            val shown = current.phase as? TuningPhase.Shown ?: return@update current
+            current.copy(phase = shown.copy(selecting = false), message = TuningMessage(TuningAction.SELECT, result))
+        }
+
+    private fun endWrite(
         parameter: ParameterView,
         result: TuningResult<Float>,
     ) {
@@ -137,14 +163,19 @@ class TuningViewModel(
                 is TuningResult.Refused -> result.storedValue ?: parameter.description.value
                 is TuningResult.NotDone -> parameter.description.value
             }
-        updateParameter(index) { ParameterView(it.description.copy(value = held), held) }
-        if (result is TuningResult.NotDone) local.update { it.copy(message = result) }
+        updateParameter(parameter.description.index) { ParameterView(it.description.copy(value = held), held) }
+        if (result is TuningResult.NotDone) {
+            local.update {
+                it.copy(
+                    message = TuningMessage(TuningAction.WRITE, result),
+                )
+            }
+        }
     }
 
     private fun loadAll() {
-        load?.cancel()
-        local.update { it.copy(phase = TuningPhase.Loading) }
-        load = viewModelScope.launch { setPhase(loaded()) }
+        reset(Local(phase = TuningPhase.Loading))
+        launchInWork { local.update { it.copy(phase = loaded()) } }
     }
 
     private suspend fun loaded(): TuningPhase {
@@ -159,12 +190,20 @@ class TuningViewModel(
         }
     }
 
-    private fun stopLoading() {
-        load?.cancel()
-        local.value = Local()
+    /** Cancels every load, select and write of the last load, then shows [next]. */
+    private fun reset(next: Local) {
+        work.cancel()
+        work = Job(viewModelScope.coroutineContext[Job])
+        local.value = next
     }
 
-    private fun setPhase(phase: TuningPhase) = local.update { it.copy(phase = phase) }
+    private fun launchInWork(block: suspend () -> Unit) {
+        viewModelScope.launch(work) { block() }
+    }
+
+    private fun shownPhase(): TuningPhase.Shown? = local.value.phase as? TuningPhase.Shown
+
+    private fun canChange(): Boolean = !state.value.armed && shownPhase()?.selecting == false
 
     private fun updateParameter(
         index: Int,
@@ -172,8 +211,8 @@ class TuningViewModel(
     ) = local.update { current ->
         val shown = current.phase as? TuningPhase.Shown ?: return@update current
         val parameters =
-            shown.parameters.mapIndexed { i, parameter ->
-                if (i ==
+            shown.parameters.map { parameter ->
+                if (parameter.description.index ==
                     index
                 ) {
                     change(parameter)
