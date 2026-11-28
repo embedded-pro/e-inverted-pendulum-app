@@ -7,7 +7,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,10 +25,13 @@ private const val LARGEST_MTU = 517
 private const val DEFAULT_MTU = 23
 private val RECONNECT_DELAYS_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L)
 private const val LONGEST_RECONNECT_DELAY_MS = 10_000L
+private val MOTION = CharacteristicId(RobotService.service, RobotService.motion)
+private val NOT_READY = TransportResult.Failure(TransportError.DISCONNECTED)
 
 /**
  * Owns the link to one robot; see the link manager design.
- * [scope] must run on one thread: every public call and all link work are confined to it.
+ * [scope] must run on one thread: link control and all link work are confined to it.
+ * The data path (read, write, subscribe, motion) may be called from any thread.
  */
 class LinkManager(
     private val transport: Transport,
@@ -47,6 +52,8 @@ class LinkManager(
     private val mutableScanResults = MutableStateFlow<List<Advertisement>>(emptyList())
     private var work: Job? = null
     private var connection: Connection? = null
+    private val readyConnection = MutableStateFlow<Connection?>(null)
+    private val motionValues = Channel<ByteArray>(Channel.CONFLATED)
 
     val state: StateFlow<LinkState> = mutableState.asStateFlow()
 
@@ -55,6 +62,32 @@ class LinkManager(
 
     init {
         scope.launch { transport.availability.collect(::onAvailability) }
+        scope.launch { for (value in motionValues) readyConnection.value?.writeWithoutResponse(MOTION, value) }
+    }
+
+    /** Current value of [id]; DISCONNECTED unless [LinkState.Ready]. */
+    suspend fun read(id: CharacteristicId): TransportResult<ByteArray> = readyConnection.value?.read(id) ?: NOT_READY
+
+    /** Acknowledged write; DISCONNECTED unless [LinkState.Ready]. */
+    suspend fun write(
+        id: CharacteristicId,
+        value: ByteArray,
+    ): TransportResult<Unit> = readyConnection.value?.write(id, value) ?: NOT_READY
+
+    /** Notifications on [id], unchanged and in arrival order, until the link is lost. */
+    suspend fun subscribe(id: CharacteristicId): TransportResult<Flow<ByteArray>> =
+        readyConnection.value?.subscribe(id) ?: NOT_READY
+
+    /**
+     * Queues a motion value, written without response. At most one value waits; a newer one replaces it.
+     * A value sent before [LinkState.Ready], or still waiting when the link is lost, is dropped.
+     */
+    fun sendMotion(value: ByteArray) {
+        motionValues.trySend(value)
+    }
+
+    private fun dropWaitingMotion() {
+        motionValues.tryReceive()
     }
 
     /** Starts a scan. Only from [LinkState.Idle]; otherwise ignored. */
@@ -177,6 +210,8 @@ class LinkManager(
         if (!pair(link)) return Outcome.Failed(LinkFailure.PairingFailed)
         mutableState.value = LinkState.Negotiating(address, known)
         val mtu = negotiateMtu(link) ?: return Outcome.Failed(LinkFailure.ConnectFailed(TransportError.DISCONNECTED))
+        dropWaitingMotion()
+        readyConnection.value = link
         mutableState.value = LinkState.Ready(address, known, mtu)
         return Outcome.Established(link)
     }
@@ -205,6 +240,8 @@ class LinkManager(
     }
 
     private suspend fun release(link: Connection) {
+        if (readyConnection.value === link) readyConnection.value = null
+        dropWaitingMotion()
         if (connection === link) connection = null
         withContext(NonCancellable) { link.disconnect() }
     }
