@@ -3,16 +3,17 @@ package io.github.embeddedpro.pendulum.demo
 import io.github.embeddedpro.pendulum.protocol.ByteReader
 import io.github.embeddedpro.pendulum.protocol.ByteWriter
 import io.github.embeddedpro.pendulum.protocol.CommandOutcome
+import io.github.embeddedpro.pendulum.protocol.EFFORT_LIMIT
 import io.github.embeddedpro.pendulum.protocol.FaultCause
+import io.github.embeddedpro.pendulum.protocol.MODE_SIZE
 import io.github.embeddedpro.pendulum.protocol.ModeCommand
 import io.github.embeddedpro.pendulum.protocol.MotionCommand
 import io.github.embeddedpro.pendulum.protocol.RobotMode
+import io.github.embeddedpro.pendulum.protocol.TELEMETRY_SIZE
 import kotlin.math.abs
 import kotlin.math.sign
 import kotlin.math.sin
 
-private const val MODE_SIZE = 4
-private const val TELEMETRY_SIZE = 26
 private const val CALIBRATION_MS = 2_000L
 private const val FALL_MS = 5_000L
 private const val COMMAND_TIMEOUT_MS = 500L
@@ -42,8 +43,10 @@ internal class DemoRobot(
     private var yawRate = 0.0f
     private var elapsedMs = 0L
 
-    var pitch = 0.0f
-        private set
+    private var armedPitch = 0.0f
+
+    /** The present pitch; at rest it is the upright offset. */
+    val pitch: Float get() = if (isArmed) armedPitch else uprightOffset()
 
     val isArmed: Boolean get() = mode == RobotMode.ARMED
 
@@ -133,7 +136,7 @@ internal class DemoRobot(
     private fun telemetryFrame(stepMs: Long): ByteArray {
         val previousPitch = pitch
         val previousVelocity = velocity
-        pitch = if (isArmed) armedPitch(stepMs, previousVelocity) else uprightOffset()
+        armedPitch = if (isArmed) armedPitch(stepMs, previousVelocity) else 0.0f
         val pitchRate = (pitch - previousPitch) * MS_PER_S / stepMs
         val base = if (isArmed) pitch * EFFORT_PER_PITCH + velocity * EFFORT_PER_VELOCITY else 0.0f
         return ByteWriter(TELEMETRY_SIZE)
@@ -164,7 +167,7 @@ internal class DemoRobot(
             .uint8(outcome.code)
             .toByteArray()
 
-    private fun effort(value: Float): Float = value.coerceIn(-1.0f, 1.0f)
+    private fun effort(value: Float): Float = value.coerceIn(-EFFORT_LIMIT, EFFORT_LIMIT)
 
     private fun Float.towardsZero(step: Float): Float = if (abs(this) <= step) 0.0f else this - sign * step
 }

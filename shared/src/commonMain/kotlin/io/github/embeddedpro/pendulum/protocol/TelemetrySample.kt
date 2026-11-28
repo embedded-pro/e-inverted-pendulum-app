@@ -1,5 +1,11 @@
 package io.github.embeddedpro.pendulum.protocol
 
+/** Size of one telemetry notification, in bytes. */
+internal const val TELEMETRY_SIZE = 26
+
+/** Largest normalised motor effort in either direction. */
+internal const val EFFORT_LIMIT = 1.0f
+
 /**
  * One telemetry notification, captured from a single control iteration.
  * Angles in rad, rates in rad/s, [velocity] in m/s, efforts normalised to -1..1.

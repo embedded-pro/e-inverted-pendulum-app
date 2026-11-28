@@ -4,7 +4,7 @@ import kotlin.math.abs
 
 private const val REQUEST_HEADER_SIZE = 2
 private const val NO_SIDE = 0
-private const val AXIS_COUNT = 3
+internal const val AXIS_COUNT = 3
 private const val AXIS_MAP_SIZE = AXIS_COUNT
 private const val SIGN_SIZE = 1
 private const val GEOMETRY_FLOAT_COUNT = 3

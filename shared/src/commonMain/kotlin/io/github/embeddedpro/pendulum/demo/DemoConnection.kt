@@ -10,6 +10,7 @@ import io.github.embeddedpro.pendulum.protocol.RobotService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -33,6 +34,7 @@ private val MOTION = CharacteristicId(RobotService.service, RobotService.motion)
 private val TELEMETRY = CharacteristicId(RobotService.service, RobotService.telemetry)
 private val TUNING = CharacteristicId(RobotService.service, RobotService.tuning)
 private val CALIBRATION = CharacteristicId(RobotService.service, RobotService.calibration)
+private val NOTIFYING = setOf(MODE, TELEMETRY, TUNING, CALIBRATION)
 
 private val deviceInformation =
     mapOf(
@@ -51,7 +53,10 @@ internal class DemoConnection(
     private val lock = Mutex()
     private val connected = MutableStateFlow(true)
     private val notifications =
-        MutableSharedFlow<Pair<CharacteristicId, ByteArray>?>(extraBufferCapacity = NOTIFICATION_BUFFER)
+        MutableSharedFlow<Pair<CharacteristicId, ByteArray>?>(
+            extraBufferCapacity = NOTIFICATION_BUFFER,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
     private val robot: DemoRobot = DemoRobot { calibration.uprightOffset }
     private val calibration = DemoCalibration(armed = { robot.isArmed }, pitch = { robot.pitch })
     private val tuning = DemoTuning(armed = { robot.isArmed })
@@ -92,10 +97,11 @@ internal class DemoConnection(
         value: ByteArray,
     ): TransportResult<Unit> =
         whileConnected {
-            if (id ==
-                MOTION
-            ) {
-                TransportResult.Success(robot.motion(value))
+            val isMotion = id == MOTION
+            if (isMotion) {
+                TransportResult.Success(
+                    robot.motion(value),
+                )
             } else {
                 TransportResult.Failure(TransportError.NOT_FOUND)
             }
@@ -103,6 +109,7 @@ internal class DemoConnection(
 
     override suspend fun subscribe(id: CharacteristicId): TransportResult<Flow<ByteArray>> =
         whileConnected {
+            if (id !in NOTIFYING) return@whileConnected TransportResult.Failure(TransportError.NOT_FOUND)
             TransportResult.Success(
                 notifications
                     .onSubscription { if (!connected.value) emit(null) }

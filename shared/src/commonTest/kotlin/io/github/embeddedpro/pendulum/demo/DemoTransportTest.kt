@@ -100,14 +100,15 @@ class DemoTransportTest {
         }
 
     @Test
-    fun mtuIsTheSmallerOfTheRequestAnd247() =
+    fun smallerMtuRequestIsAgreed() =
         runTest {
-            val connection = connected()
+            assertEquals(185, connected().requestMtu(185).valueOrNull())
+        }
 
-            assertEquals(
-                listOf(185, 247),
-                listOf(connection.requestMtu(185), connection.requestMtu(517)).map { it.valueOrNull() },
-            )
+    @Test
+    fun largerMtuRequestIsLimitedTo247() =
+        runTest {
+            assertEquals(247, connected().requestMtu(517).valueOrNull())
         }
 
     @Test
@@ -143,6 +144,12 @@ class DemoTransportTest {
             connection.disconnect()
 
             assertEquals(emptyList(), notifications.toList())
+        }
+
+    @Test
+    fun subscriptionToAnUnknownCharacteristicIsNotFound() =
+        runTest {
+            assertEquals(TransportResult.Failure(TransportError.NOT_FOUND), connected().subscribe(MOTION))
         }
 
     @Test

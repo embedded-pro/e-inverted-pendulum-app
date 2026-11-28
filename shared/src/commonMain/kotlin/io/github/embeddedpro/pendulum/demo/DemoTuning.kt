@@ -107,10 +107,7 @@ internal class DemoTuning(
         when {
             parameter == null || value == null -> reply.status(TuningStatus.INVALID_REQUEST)
             armed() -> reply.status(TuningStatus.REFUSED).float32(parameter.value)
-            !value.isFinite() || value !in parameter.minimum..parameter.maximum ->
-                reply.status(
-                    TuningStatus.INVALID_REQUEST,
-                )
+            !value.isFinite() || value !in parameter.minimum..parameter.maximum -> invalid(reply)
             else -> reply.status(TuningStatus.ACCEPTED).float32(value).also { parameter.value = value }
         }
     }
@@ -122,7 +119,7 @@ internal class DemoTuning(
     }
 }
 
-internal fun ByteWriter.name(text: String): ByteWriter {
+private fun ByteWriter.name(text: String): ByteWriter {
     val bytes = text.encodeToByteArray()
     uint8(bytes.size)
     bytes.forEach { uint8(it.toInt()) }

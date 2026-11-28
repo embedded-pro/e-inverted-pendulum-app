@@ -1,5 +1,6 @@
 package io.github.embeddedpro.pendulum.demo
 
+import io.github.embeddedpro.pendulum.protocol.AXIS_COUNT
 import io.github.embeddedpro.pendulum.protocol.AxisMap
 import io.github.embeddedpro.pendulum.protocol.ByteReader
 import io.github.embeddedpro.pendulum.protocol.ByteWriter
@@ -41,24 +42,13 @@ internal class DemoCalibration(
         val operation = reader.uint8() ?: 0
         val side = reader.uint8() ?: 0
         val reply = ByteWriter(REPLY_CAPACITY).uint8(operation).uint8(side)
-        if (operation ==
-            CalibrationOperation.READ_ALL.code
-        ) {
-            return reply.status(CalibrationStatus.ACCEPTED).values().toByteArray()
-        }
+        val isReadAll = operation == CalibrationOperation.READ_ALL.code
+        if (isReadAll) return reply.status(CalibrationStatus.ACCEPTED).values().toByteArray()
         if (armed()) return reply.status(CalibrationStatus.ARMED).toByteArray()
         val changed = changed(operation, side, reader)?.takeIf { reader.isExhausted }
         changed?.let { values = it }
-        return reply
-            .status(
-                if (changed ==
-                    null
-                ) {
-                    CalibrationStatus.INVALID_REQUEST
-                } else {
-                    CalibrationStatus.ACCEPTED
-                },
-            ).toByteArray()
+        val status = if (changed == null) CalibrationStatus.INVALID_REQUEST else CalibrationStatus.ACCEPTED
+        return reply.status(status).toByteArray()
     }
 
     /** The values after the change, or null when the request is not valid. */
@@ -69,7 +59,7 @@ internal class DemoCalibration(
     ): CalibrationValues? =
         when (operation) {
             CalibrationOperation.SET_AXIS_MAP.code -> axisMap(reader)?.let { values.copy(axes = it) }
-            CalibrationOperation.SET_STILLNESS.code -> reader.positive()?.let { values.copy(stillnessLimit = it) }
+            CalibrationOperation.SET_STILLNESS.code -> reader.finite()?.let { values.copy(stillnessLimit = it) }
             CalibrationOperation.SET_UPRIGHT.code -> reader.finite()?.let { values.copy(uprightOffset = it) }
             CalibrationOperation.CAPTURE_UPRIGHT.code -> values.copy(uprightOffset = pitch())
             CalibrationOperation.SET_MOTOR_SIGN.code ->
@@ -91,12 +81,11 @@ internal class DemoCalibration(
 
     private fun axisMap(reader: ByteReader): AxisMap? {
         val axes =
-            List(3) {
+            List(AXIS_COUNT) {
                 reader.int8()?.let { code -> SignedAxis.entries.firstOrNull { it.code == code } }
                     ?: return null
             }
-        val map = AxisMap(axes[0], axes[1], axes[2])
-        return map.takeIf { axes.map { it.code * it.code }.toSet().size == axes.size }
+        return AxisMap(axes[0], axes[1], axes[2]).takeIf { it.usesEachSensorAxisOnce }
     }
 
     private fun sign(
@@ -110,9 +99,9 @@ internal class DemoCalibration(
 
     private fun geometry(reader: ByteReader): WheelGeometry? =
         WheelGeometry(
-            radius = reader.positive() ?: return null,
-            track = reader.positive() ?: return null,
-            gearRatio = reader.positive() ?: return null,
+            radius = reader.finite() ?: return null,
+            track = reader.finite() ?: return null,
+            gearRatio = reader.finite() ?: return null,
         )
 
     private fun ByteWriter.values(): ByteWriter =
@@ -132,8 +121,6 @@ internal class DemoCalibration(
     private fun ByteWriter.status(status: CalibrationStatus): ByteWriter = uint8(status.code)
 
     private fun ByteReader.finite(): Float? = float32()?.takeIf { it.isFinite() }
-
-    private fun ByteReader.positive(): Float? = finite()?.takeIf { it > 0.0f }
 }
 
 private fun CalibrationValues.withMotorSign(

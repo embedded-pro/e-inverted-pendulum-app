@@ -2,7 +2,7 @@
 title: "Demo Transport Design"
 type: design
 status: draft
-version: 0.1.0
+version: 0.1.1
 component: "demo-transport"
 date: 2026-11-28
 ---
@@ -12,7 +12,7 @@ date: 2026-11-28
 | Title     | Demo Transport Design |
 | Type      | design                |
 | Status    | draft                 |
-| Version   | 0.1.0                 |
+| Version   | 0.1.1                 |
 | Component | demo-transport        |
 | Date      | 2026-11-28            |
 
@@ -125,12 +125,13 @@ stateDiagram-v2
 
 ## Constraints & Limitations
 
-| Constraint | Value / Description                                                                  |
-|------------|--------------------------------------------------------------------------------------|
-| Behaviour  | A stand-in for the screens; its pitch and efforts are not a model of the robot       |
-| Link loss  | The demo never loses the link by itself; reconnect is tested on the robot (step 6.2) |
-| Bonds      | Pairing always succeeds; a stale bond cannot be shown                                |
-| Telemetry  | 20 Hz is the demo's rate, not a figure for the robot                                 |
+| Constraint      | Value / Description                                                                  |
+|-----------------|--------------------------------------------------------------------------------------|
+| Behaviour       | A stand-in for the screens; its pitch and efforts are not a model of the robot       |
+| Link loss       | The demo never loses the link by itself; reconnect is tested on the robot (step 6.2) |
+| Bonds           | Pairing always succeeds; a stale bond cannot be shown                                |
+| Telemetry       | 20 Hz is the demo's rate, not a figure for the robot                                 |
+| Capture upright | At rest the demo's pitch is the upright offset, so a capture keeps the offset        |
 
 ---
 
