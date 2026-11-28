@@ -10,10 +10,6 @@ internal class ByteWriter(
     private val buffer = ByteArray(capacity)
     private var position = 0
 
-    fun uint8(value: Int): ByteWriter = put(value.toByte())
-
-    fun int8(value: Int): ByteWriter = put(value.toByte())
-
     fun float32(value: Float): ByteWriter {
         val bits = value.toRawBits()
         repeat(FLOAT_SIZE) { put((bits ushr (it * BITS_PER_BYTE)).toByte()) }
@@ -32,12 +28,6 @@ internal class ByteReader(
     private val bytes: ByteArray,
 ) {
     private var position = 0
-
-    val isExhausted: Boolean get() = position == bytes.size
-
-    fun uint8(): Int? = take(1)?.let { bytes[it].toInt() and BYTE_MASK }
-
-    fun int8(): Int? = take(1)?.let { bytes[it].toInt() }
 
     fun float32(): Float? =
         take(FLOAT_SIZE)?.let { start ->
