@@ -73,17 +73,26 @@ class LinkManager(
 
     /** Current value of [id]; DISCONNECTED unless [LinkState.Ready]. */
     suspend fun read(id: CharacteristicId): TransportResult<ByteArray> =
-        readyLink.value?.connection?.read(id) ?: NOT_READY
+        readyLink.value.let { ready -> if (ready == null) NOT_READY else ready.connection.read(id) }
 
     /** Acknowledged write; DISCONNECTED unless [LinkState.Ready]. */
     suspend fun write(
         id: CharacteristicId,
         value: ByteArray,
-    ): TransportResult<Unit> = readyLink.value?.connection?.write(id, value) ?: NOT_READY
+    ): TransportResult<Unit> =
+        readyLink.value.let { ready ->
+            if (ready ==
+                null
+            ) {
+                NOT_READY
+            } else {
+                ready.connection.write(id, value)
+            }
+        }
 
     /** Notifications on [id], unchanged and in arrival order, until the link is lost. */
     suspend fun subscribe(id: CharacteristicId): TransportResult<Flow<ByteArray>> =
-        readyLink.value?.connection?.subscribe(id) ?: NOT_READY
+        readyLink.value.let { ready -> if (ready == null) NOT_READY else ready.connection.subscribe(id) }
 
     /**
      * Queues a copy of a motion value, written without response. At most one value waits; a newer one
@@ -92,7 +101,7 @@ class LinkManager(
      * motion is sent again at its own rate, and link loss shows in [state].
      */
     fun sendMotion(value: ByteArray) {
-        readyLink.value?.motion?.trySend(value.copyOf())
+        readyLink.value?.let { it.motion.trySend(value.copyOf()) }
     }
 
     private fun openReadyLink(link: Connection) {
@@ -101,8 +110,8 @@ class LinkManager(
         readyLink.value = ReadyLink(link, motion, sender)
     }
 
-    private fun closeReadyLink(link: Connection) {
-        val ready = readyLink.value?.takeIf { it.connection === link } ?: return
+    private fun closeReadyLink() {
+        val ready = readyLink.value ?: return
         readyLink.value = null
         ready.motion.close()
         ready.sender.cancel()
@@ -257,7 +266,7 @@ class LinkManager(
     }
 
     private suspend fun release(link: Connection) {
-        closeReadyLink(link)
+        closeReadyLink()
         if (connection === link) connection = null
         withContext(NonCancellable) { link.disconnect() }
     }
