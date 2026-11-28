@@ -16,24 +16,28 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.embeddedpro.pendulum.shell.AppGraph
+import io.github.embeddedpro.pendulum.link.RadioAvailability
 import io.github.embeddedpro.pendulum.shell.bluetoothPermissions
+import kotlinx.coroutines.flow.StateFlow
 
 private val PERMISSIONS = bluetoothPermissions(Build.VERSION.SDK_INT)
 
 /** Connects the connect screen to the platform's permission, Bluetooth-on and settings prompts. */
 @Composable
-fun ConnectRoute(graph: AppGraph) {
+fun ConnectRoute(
+    radio: StateFlow<RadioAvailability>,
+    startScan: () -> Unit,
+) {
     val context = LocalContext.current
-    val activity = LocalActivity.current
-    val connect =
-        viewModel { ConnectViewModel(graph.transport.availability, context.hasPermissions(), graph.link::scan) }
+    val activity = checkNotNull(LocalActivity.current) { "the connect screen runs inside an activity" }
+    val connect = viewModel { ConnectViewModel(radio, context.hasPermissions(), startScan) }
     val state by connect.state.collectAsStateWithLifecycle()
     val askRadio = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     val askPermission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-            val rationale = PERMISSIONS.any { activity?.shouldShowRequestPermissionRationale(it) == true }
-            val step = connect.onPermissionResult(granted = results.values.all { it }, rationale = rationale)
+            if (results.isEmpty()) return@rememberLauncherForActivityResult
+            val rationale = PERMISSIONS.any { activity.shouldShowRequestPermissionRationale(it) }
+            val step = connect.onPermissionResult(granted = context.hasPermissions(), rationale = rationale)
             if (step == ScanStep.ASK_RADIO) askRadio.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
         }
     LifecycleResumeEffect(Unit) {

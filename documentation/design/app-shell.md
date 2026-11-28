@@ -2,7 +2,7 @@
 title: "App Shell Design"
 type: design
 status: draft
-version: 0.1.1
+version: 0.1.2
 component: "app-shell"
 date: 2026-11-28
 ---
@@ -12,7 +12,7 @@ date: 2026-11-28
 | Title     | App Shell Design |
 | Type      | design           |
 | Status    | draft            |
-| Version   | 0.1.1            |
+| Version   | 0.1.2            |
 | Component | app-shell        |
 | Date      | 2026-11-28       |
 
@@ -24,7 +24,7 @@ date: 2026-11-28
 
 ## Responsibilities
 
-- Building the link manager, the robot session and each screen's state holder once per app process.
+- Building the link manager and the robot session once per app process, and a state holder for each screen.
 - Showing one screen at a time and moving between the four screens: connect, drive, tuning, calibration.
 - Showing, on every screen, whether a robot is connected.
 - Telling the robot session when the app leaves and when it enters the foreground.
@@ -147,6 +147,8 @@ graph TD
 | Process death   | The link does not survive it. On return the app opens on connect                  |
 | One robot       | The shell wires one session; a second robot needs a new link                      |
 | Permission text | The platform's dialog cannot be changed; only the explanation before and after it |
+| Older platforms | Before the nearby devices permission, a scan also needs location services on      |
+| Bluetooth on    | After the operator turns Bluetooth on, the scan needs one more tap                |
 
 ---
 

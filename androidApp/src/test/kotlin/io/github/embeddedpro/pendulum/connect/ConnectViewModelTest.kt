@@ -43,12 +43,15 @@ class ConnectViewModelTest {
     }
 
     @Test
+    fun scanWithPermissionAndRadioStarts() {
+        assertEquals(ScanStep.STARTED, viewModel(granted = true).onScan())
+    }
+
+    @Test
     fun scanWithPermissionAndRadioScans() {
-        val viewModel = viewModel(granted = true)
+        viewModel(granted = true).onScan()
 
-        val step = viewModel.onScan()
-
-        assertEquals(ScanStep.STARTED to 1, step to scans)
+        assertEquals(1, scans)
     }
 
     @Test
@@ -94,10 +97,19 @@ class ConnectViewModelTest {
     }
 
     @Test
+    fun unsupportedRadioHasNoNextStep() {
+        radio.value = RadioAvailability.UNSUPPORTED
+
+        assertEquals(ScanStep.NONE, viewModel(granted = true).onScan())
+    }
+
+    @Test
     fun unsupportedRadioDoesNotScan() {
         radio.value = RadioAvailability.UNSUPPORTED
 
-        assertEquals(ScanStep.NONE to 0, viewModel(granted = true).onScan() to scans)
+        viewModel(granted = true).onScan()
+
+        assertEquals(0, scans)
     }
 
     @Test

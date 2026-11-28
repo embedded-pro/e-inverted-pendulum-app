@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -23,6 +24,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.github.embeddedpro.pendulum.R
 import io.github.embeddedpro.pendulum.connect.ConnectRoute
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 fun PendulumApp(graph: AppGraph) {
@@ -35,21 +37,22 @@ fun PendulumApp(graph: AppGraph) {
             bottomBar = { DestinationBar(navController) },
         ) { padding ->
             NavHost(navController, Destination.CONNECT.route, Modifier.padding(padding)) {
-                composable(Destination.CONNECT.route) { ConnectRoute(graph) }
-                linkedScreen(Destination.DRIVE, link, navController)
-                linkedScreen(Destination.TUNING, link, navController)
-                linkedScreen(Destination.CALIBRATION, link, navController)
+                composable(Destination.CONNECT.route) { ConnectRoute(graph.radio, graph.link::scan) }
+                linkedScreen(Destination.DRIVE, shell.link, navController)
+                linkedScreen(Destination.TUNING, shell.link, navController)
+                linkedScreen(Destination.CALIBRATION, shell.link, navController)
             }
         }
     }
 }
 
-private fun androidx.navigation.NavGraphBuilder.linkedScreen(
+private fun NavGraphBuilder.linkedScreen(
     destination: Destination,
-    link: LinkIndicator,
+    links: StateFlow<LinkIndicator>,
     navController: NavHostController,
 ) {
     composable(destination.route) {
+        val link by links.collectAsStateWithLifecycle()
         NeedsLinkScreen(destination, ready = link == LinkIndicator.READY) {
             navController.openDestination(Destination.CONNECT)
         }
