@@ -15,17 +15,17 @@ Review code. Do not change files. AGENTS.md is the rule set; *Exceptions* overri
 
 ## Severity
 
-| Severity   | Rule broken                                                                                                                  |
-|------------|------------------------------------------------------------------------------------------------------------------------------|
+| Severity   | Rule broken                                                                                                                                            |
+|------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
 | CRITICAL   | *Domain*, *Architecture & dependencies*, *Concurrency*, *Errors*, *Security*; behavioural change without a documentation update; build or test failure |
-| WARNING    | *Clean code & style* except comments; *Testing*; *Android*; *Documentation* structure and content; new module not in `settings.gradle.kts` |
-| SUGGESTION | Comment rules; prose not in ASD-STE100                                                                                       |
+| WARNING    | *Clean code & style* except comments; *Testing*; *Android*; *Documentation* structure and content; new module not in `settings.gradle.kts`             |
+| SUGGESTION | Comment rules; prose not in ASD-STE100                                                                                                                 |
 
 A deviation listed in *Exceptions* is not a finding.
 
 ## Output
 
-```
+```text
 shared/src/commonMain/kotlin/.../TelemetryDecoder.kt:42 CRITICAL [Errors] `!!` on a nullable response — return a sealed result
 androidApp/src/main/kotlin/.../DriveScreen.kt:10 WARNING [Android] hard-coded label — move it to strings.xml
 ```

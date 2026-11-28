@@ -70,13 +70,13 @@ graph TD
     TEL --> PROTO
 ```
 
-| Unit                  | Module     | Responsibility                                                         |
-|-----------------------|------------|------------------------------------------------------------------------|
-| Screens               | androidApp | Show robot state; take operator input                                  |
-| Protocol codec        | shared     | Encode requests and decode responses of each characteristic            |
-| Link manager          | shared     | Scan, connect, pair, negotiate the MTU, reconnect                      |
-| Motion command sender | shared     | Send setpoints at a fixed rate while the operator drives               |
-| Telemetry stream      | shared     | Publish decoded telemetry samples to the UI                            |
+| Unit                  | Module     | Responsibility                                              |
+|-----------------------|------------|-------------------------------------------------------------|
+| Screens               | androidApp | Show robot state; take operator input                       |
+| Protocol codec        | shared     | Encode requests and decode responses of each characteristic |
+| Link manager          | shared     | Scan, connect, pair, negotiate the MTU, reconnect           |
+| Motion command sender | shared     | Send setpoints at a fixed rate while the operator drives    |
+| Telemetry stream      | shared     | Publish decoded telemetry samples to the UI                 |
 
 ---
 
@@ -84,16 +84,16 @@ graph TD
 
 ### Provided Interfaces
 
-| Interface         | Direction | Purpose                                     | Contract                                         |
-|-------------------|-----------|---------------------------------------------|--------------------------------------------------|
-| Robot session     | Provided  | One connected robot, for the UI             | Exposes mode, telemetry and command results      |
+| Interface     | Direction | Purpose                         | Contract                                    |
+|---------------|-----------|---------------------------------|---------------------------------------------|
+| Robot session | Provided  | One connected robot, for the UI | Exposes mode, telemetry and command results |
 
 ### Required Interfaces
 
-| Interface             | Direction | Purpose                           | Contract                                           |
-|-----------------------|-----------|-----------------------------------|----------------------------------------------------|
-| Robot control service | Required  | GATT service on the robot         | As in the firmware BLE Service Design              |
-| Platform BLE stack    | Required  | Scan, connect, bond, GATT access  | Asynchronous; reports connection loss and MTU      |
+| Interface             | Direction | Purpose                          | Contract                                      |
+|-----------------------|-----------|----------------------------------|-----------------------------------------------|
+| Robot control service | Required  | GATT service on the robot        | As in the firmware BLE Service Design         |
+| Platform BLE stack    | Required  | Scan, connect, bond, GATT access | Asynchronous; reports connection loss and MTU |
 
 ---
 
@@ -127,8 +127,8 @@ sequenceDiagram
 
 ## Decisions
 
-| # | Decision                       | Options                                              | Status                              |
-|---|--------------------------------|------------------------------------------------------|-------------------------------------|
-| 1 | Language and code sharing      | Android-only Kotlin; Kotlin Multiplatform; Flutter   | decided: Kotlin Multiplatform       |
-| 2 | Android UI toolkit             | Jetpack Compose; Android views                       | decided: Jetpack Compose            |
-| 3 | Distribution                   | Google Play; side-loaded APK                         | decided: Google Play, production    |
+| # | Decision                  | Options                                            | Status                           |
+|---|---------------------------|----------------------------------------------------|----------------------------------|
+| 1 | Language and code sharing | Android-only Kotlin; Kotlin Multiplatform; Flutter | decided: Kotlin Multiplatform    |
+| 2 | Android UI toolkit        | Jetpack Compose; Android views                     | decided: Jetpack Compose         |
+| 3 | Distribution              | Google Play; side-loaded APK                       | decided: Google Play, production |

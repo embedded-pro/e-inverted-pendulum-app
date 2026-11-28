@@ -7,14 +7,14 @@ Kotlin Multiplatform. Android (Jetpack Compose) is the first target. The `shared
 
 ## Layout
 
-| Path             | Content                                                        |
-|------------------|----------------------------------------------------------------|
-| `shared/`        | Protocol codec and BLE link logic (`commonMain`), with tests   |
-| `androidApp/`    | Android application: Compose UI and Android wiring             |
+| Path             | Content                                                                             |
+|------------------|-------------------------------------------------------------------------------------|
+| `shared/`        | Protocol codec and BLE link logic (`commonMain`), with tests                        |
+| `androidApp/`    | Android application: Compose UI and Android wiring                                  |
 | `documentation/` | `architecture/`, `design/`, `theory/`, `verification_and_validation/`, `templates/` |
-| `gradle/`        | Version catalog (`libs.versions.toml`) and the Gradle wrapper  |
-| `AGENTS.md`      | Rules for people and AI agents                                 |
-| `.devcontainer/` | Development container: JDK 21 and the Android SDK              |
+| `gradle/`        | Version catalog (`libs.versions.toml`) and the Gradle wrapper                       |
+| `AGENTS.md`      | Rules for people and AI agents                                                      |
+| `.devcontainer/` | Development container: JDK 21 and the Android SDK                                   |
 
 Architecture: [documentation/architecture/system.md](documentation/architecture/system.md).
 The BLE wire format belongs to the firmware:
@@ -39,13 +39,13 @@ iOS builds need macOS and Xcode; they do not run in the container.
 
 ## Continuous integration
 
-| Workflow                   | Runs on            | Does                                                      |
-|----------------------------|--------------------|-----------------------------------------------------------|
-| Continuous Integration     | push, pull request | Android build, tests, lint; shared tests on iOS simulator |
-| Linting & Formatting       | push, pull request | MegaLinter on YAML, Markdown, JSON, XML, actions          |
-| Static Analysis            | push, pull request | SonarCloud with Kover coverage                            |
-| Documentation Validation   | documentation      | Front matter and structure of documents                   |
-| Create Release             | push to `main`     | release-please; on release: signed build, Google Play     |
+| Workflow                 | Runs on            | Does                                                      |
+|--------------------------|--------------------|-----------------------------------------------------------|
+| Continuous Integration   | push, pull request | Android build, tests, lint; shared tests on iOS simulator |
+| Linting & Formatting     | push, pull request | MegaLinter on YAML, Markdown, JSON, XML, actions          |
+| Static Analysis          | push, pull request | SonarCloud with Kover coverage                            |
+| Documentation Validation | documentation      | Front matter and structure of documents                   |
+| Create Release           | push to `main`     | release-please; on release: signed build, Google Play     |
 
 Use Conventional Commits (`feat:`, `fix:`, `feat!:`). release-please opens a release PR. Merging it tags the release.
 The tag then starts these jobs:
@@ -66,13 +66,13 @@ The Play API cannot create an app. Do these steps before the first release:
    In the Play Console, invite the service account under *Users and permissions*. Give it release rights for this app.
 4. Create the `google-play` environment in the repository settings. Add these secrets:
 
-| Secret                       | Value                                        |
-|------------------------------|----------------------------------------------|
-| `ANDROID_KEYSTORE_BASE64`    | `base64 -w0 upload.jks`                      |
-| `ANDROID_KEYSTORE_PASSWORD`  | Keystore password                            |
-| `ANDROID_KEY_ALIAS`          | Upload key alias                             |
-| `ANDROID_KEY_PASSWORD`       | Upload key password                          |
-| `PLAY_SERVICE_ACCOUNT_JSON`  | Service account JSON key                     |
+| Secret                      | Value                    |
+|-----------------------------|--------------------------|
+| `ANDROID_KEYSTORE_BASE64`   | `base64 -w0 upload.jks`  |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password        |
+| `ANDROID_KEY_ALIAS`         | Upload key alias         |
+| `ANDROID_KEY_PASSWORD`      | Upload key password      |
+| `PLAY_SERVICE_ACCOUNT_JSON` | Service account JSON key |
 
 Repository-level: `SONAR_TOKEN`, variable `FOREST_RELEASER_APP_ID`, secret `FOREST_RELEASER_APP_PRIVATE_KEY`.
 

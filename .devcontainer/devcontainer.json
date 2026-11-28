@@ -11,10 +11,7 @@
   ],
   "customizations": {
     "vscode": {
-      "extensions": [
-        "vscjava.vscode-gradle",
-        "anthropic.claude-code@2.1.162"
-      ],
+      "extensions": ["vscjava.vscode-gradle", "anthropic.claude-code@2.1.162"],
       "settings": {
         "editor.formatOnSave": true,
         "files.insertFinalNewline": true
