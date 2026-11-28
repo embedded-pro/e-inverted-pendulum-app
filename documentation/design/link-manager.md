@@ -113,7 +113,11 @@ keeps one request in flight: the next one waits for the reply or the timeout.
 
 A reply counts only when it repeats the first two bytes of the request, the operation and the index or
 side. A late reply to an earlier request is ignored. A request without a matching reply after 2 s ends
-with a timeout and is not retried; the operator decides.
+with a timeout and is not retried; the operator decides. A caller that gives up still holds the queue
+until its reply or timeout, so the next request never reaches the robot while it sends a reply.
+
+Each request enables notifications for its own reply before it writes, so the reply cannot be missed.
+This costs one extra exchange with the robot per request, which suits requests made by the operator.
 
 ---
 
@@ -236,17 +240,17 @@ graph LR
 
 ## Constraints & Limitations
 
-| Constraint          | Value / Description                                                                                                 |
-|---------------------|---------------------------------------------------------------------------------------------------------------------|
-| One robot           | One link at a time, as the robot allows                                                                             |
-| Connect timeout     | 10 s from connect to *checking*                                                                                     |
-| Pairing timeout     | 30 s, so the operator can answer the platform's dialog                                                              |
-| Reconnection delays | 1, 2, 4, 8 s, then every 10 s, until the operator stops                                                             |
-| Request reply       | 2 s timeout; one request in flight; no retry                                                                        |
-| Pairing retries     | One retry after removing a stale bond                                                                               |
-| Motion writes       | At most one waiting; newer replaces older                                                                           |
-| Version check       | Needs the firmware change [e-inverted-pendulum#104](https://github.com/embedded-pro/e-inverted-pendulum/issues/104) |
-| Background          | The platform can stop scanning and limit links in the background; see Decision 3                                    |
+| Constraint          | Value / Description                                                                                                   |
+|---------------------|-----------------------------------------------------------------------------------------------------------------------|
+| One robot           | One link at a time, as the robot allows                                                                               |
+| Connect timeout     | 10 s from connect to *checking*                                                                                       |
+| Pairing timeout     | 30 s, so the operator can answer the platform's dialog                                                                |
+| Reconnection delays | 1, 2, 4, 8 s, then every 10 s, until the operator stops                                                               |
+| Request reply       | 2 s timeout; one request in flight; no retry. A late reply with the same operation and index matches the next request |
+| Pairing retries     | One retry after removing a stale bond                                                                                 |
+| Motion writes       | At most one waiting; newer replaces older                                                                             |
+| Version check       | Needs the firmware change [e-inverted-pendulum#104](https://github.com/embedded-pro/e-inverted-pendulum/issues/104)   |
+| Background          | The platform can stop scanning and limit links in the background; see Decision 3                                      |
 
 ---
 
