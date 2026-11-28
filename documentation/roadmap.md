@@ -2,7 +2,7 @@
 title: "Roadmap"
 type: roadmap
 status: draft
-version: 0.2.0
+version: 0.3.0
 component: "system"
 date: 2026-11-28
 ---
@@ -12,7 +12,7 @@ date: 2026-11-28
 | Title     | Roadmap    |
 | Type      | roadmap    |
 | Status    | draft      |
-| Version   | 0.2.0      |
+| Version   | 0.3.0      |
 | Component | system     |
 | Date      | 2026-11-28 |
 
@@ -26,8 +26,8 @@ date: 2026-11-28
 | #  | Milestone      | State   | Result                                                      |
 |----|----------------|---------|-------------------------------------------------------------|
 | M1 | Scaffold       | done    | Build, CI, release workflow, dev container, agent rules     |
-| M2 | Protocol codec | planned | Every characteristic encoded and decoded in `shared/`       |
-| M3 | BLE link       | planned | Scan, connect, pair, MTU and reconnect behind one interface |
+| M2 | Protocol codec | done    | Every characteristic encoded and decoded in `shared/`       |
+| M3 | BLE link       | current | Scan, connect, pair, MTU and reconnect behind one interface |
 | M4 | Robot session  | planned | Mode, telemetry, motion, tuning and calibration as flows    |
 | M5 | Android UI     | planned | The five mockup screens on a real robot                     |
 | M6 | First release  | planned | v0.1.0 on Google Play                                       |

@@ -12,11 +12,13 @@ data class ProtocolVersion(
         /** The version in [text], or null when [text] is not exactly two decimal numbers joined by a dot. */
         fun parse(text: String): ProtocolVersion? {
             val parts = text.split('.')
-            if (parts.size != 2 || parts.any { it.isEmpty() || !it.all { digit -> digit in '0'..'9' } }) return null
+            if (parts.size != 2 || !parts.all { it.isDecimal() }) return null
             val major = parts[0].toIntOrNull() ?: return null
             val minor = parts[1].toIntOrNull() ?: return null
             return ProtocolVersion(major, minor)
         }
+
+        private fun String.isDecimal(): Boolean = isNotEmpty() && all { it in '0'..'9' }
     }
 }
 
@@ -30,6 +32,7 @@ data class DeviceInformation(
 
 /** A feature of the wire format, with the minor version that first had it. */
 enum class ProtocolFeature(
+    /** First minor version of the supported major that has this feature. */
     val sinceMinor: Int,
 ) {
     MOTION(0),
@@ -41,10 +44,14 @@ enum class ProtocolFeature(
 
 /** Whether the app can talk to a robot. */
 sealed interface Compatibility {
+    /** The robot speaks the supported major version; [robot] is its published version. */
     data class Compatible(
         val robot: ProtocolVersion,
     ) : Compatibility {
-        fun supports(feature: ProtocolFeature): Boolean = robot.minor >= feature.sinceMinor
+        /** Whether the robot's minor version has [feature]. */
+        fun supports(feature: ProtocolFeature): Boolean = hasMinor(feature.sinceMinor)
+
+        internal fun hasMinor(sinceMinor: Int): Boolean = robot.minor >= sinceMinor
     }
 
     sealed interface Incompatible : Compatibility
@@ -57,6 +64,7 @@ sealed interface Compatibility {
         val text: String?,
     ) : Incompatible
 
+    /** The robot publishes [robot]; the app speaks [supported]. */
     data class OtherMajor(
         val robot: ProtocolVersion,
         val supported: ProtocolVersion,

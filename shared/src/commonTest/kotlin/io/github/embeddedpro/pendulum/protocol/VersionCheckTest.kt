@@ -2,6 +2,7 @@ package io.github.embeddedpro.pendulum.protocol
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -26,6 +27,31 @@ class VersionCheckTest {
     @Test
     fun rejectsVersionWithSign() {
         assertNull(ProtocolVersion.parse("1.-1"))
+    }
+
+    @Test
+    fun rejectsEmptyText() {
+        assertNull(ProtocolVersion.parse(""))
+    }
+
+    @Test
+    fun rejectsMajorWithoutMinor() {
+        assertNull(ProtocolVersion.parse("1"))
+    }
+
+    @Test
+    fun rejectsEmptyMinor() {
+        assertNull(ProtocolVersion.parse("1."))
+    }
+
+    @Test
+    fun rejectsEmptyMajor() {
+        assertNull(ProtocolVersion.parse(".1"))
+    }
+
+    @Test
+    fun rejectsMajorTooLargeForInt() {
+        assertNull(ProtocolVersion.parse("4294967296.0"))
     }
 
     @Test
@@ -72,10 +98,18 @@ class VersionCheckTest {
     }
 
     @Test
-    fun firstProtocolVersionSupportsEveryFeature() {
-        val compatible = Compatibility.Compatible(ProtocolVersion(1, 0))
+    fun firstProtocolVersionSupportsCalibration() {
+        assertTrue(Compatibility.Compatible(ProtocolVersion(1, 0)).supports(ProtocolFeature.CALIBRATION))
+    }
 
-        assertTrue(ProtocolFeature.entries.all { compatible.supports(it) })
+    @Test
+    fun robotHasFeatureFromItsOwnMinor() {
+        assertTrue(Compatibility.Compatible(ProtocolVersion(1, 3)).hasMinor(3))
+    }
+
+    @Test
+    fun robotLacksFeatureFromALaterMinor() {
+        assertFalse(Compatibility.Compatible(ProtocolVersion(1, 3)).hasMinor(4))
     }
 
     @Test
