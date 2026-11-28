@@ -29,6 +29,10 @@ internal class ByteReader(
 ) {
     private var position = 0
 
+    val isExhausted: Boolean get() = position == bytes.size
+
+    fun uint8(): Int? = take(1)?.let { bytes[it].toInt() and BYTE_MASK }
+
     fun float32(): Float? =
         take(FLOAT_SIZE)?.let { start ->
             var bits = 0
