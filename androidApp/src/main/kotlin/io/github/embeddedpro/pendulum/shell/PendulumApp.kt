@@ -25,6 +25,7 @@ import androidx.navigation.compose.rememberNavController
 import io.github.embeddedpro.pendulum.R
 import io.github.embeddedpro.pendulum.connect.ConnectRoute
 import io.github.embeddedpro.pendulum.drive.DriveRoute
+import io.github.embeddedpro.pendulum.tuning.TuningRoute
 import kotlinx.coroutines.flow.StateFlow
 
 @Composable
@@ -40,7 +41,7 @@ fun PendulumApp(graph: AppGraph) {
             NavHost(navController, Destination.CONNECT.route, Modifier.padding(padding)) {
                 composable(Destination.CONNECT.route) { ConnectRoute(graph.radio, graph.connectLink) }
                 linkedScreen(Destination.DRIVE, shell.link, navController) { DriveRoute(graph.driveSession) }
-                linkedScreen(Destination.TUNING, shell.link, navController) { ScreenTitle(Destination.TUNING) }
+                linkedScreen(Destination.TUNING, shell.link, navController) { TuningRoute(graph.tuning) }
                 linkedScreen(
                     Destination.CALIBRATION,
                     shell.link,

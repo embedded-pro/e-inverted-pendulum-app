@@ -9,6 +9,8 @@ import io.github.embeddedpro.pendulum.link.RadioAvailability
 import io.github.embeddedpro.pendulum.link.Transport
 import io.github.embeddedpro.pendulum.protocol.VersionCheck
 import io.github.embeddedpro.pendulum.session.RobotSession
+import io.github.embeddedpro.pendulum.tuning.RobotTuning
+import io.github.embeddedpro.pendulum.tuning.TuningPort
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,4 +34,5 @@ class AppGraph(
     val radio: StateFlow<RadioAvailability> = transport.availability
     val connectLink: ConnectLink = RobotConnectLink(link, session)
     val driveSession: DriveSession = RobotDriveSession(session)
+    val tuning: TuningPort = RobotTuning(session)
 }
