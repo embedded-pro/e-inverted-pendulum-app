@@ -20,8 +20,12 @@ class FakeTransport : Transport {
 
     override fun scan(service: String): Flow<Advertisement> = advertisements.toList().asFlow()
 
+    /** When set, connect stays in flight until the test completes it. */
+    var connectGate: CompletableDeferred<Unit>? = null
+
     override suspend fun connect(address: String): TransportResult<Connection> {
         connectRequests += address
+        connectGate?.await()
         connectFailures.removeFirstOrNull()?.let { return TransportResult.Failure(it) }
         robot.connected.value = true
         return TransportResult.Success(robot)
@@ -44,6 +48,8 @@ class FakeConnection(
     val writes = mutableListOf<Written>()
     var mtuLimit = 247
     var bondRemovals = 0
+        private set
+    var encryptions = 0
         private set
 
     /** When set, a write without response stays in flight until the test completes it. */
@@ -106,7 +112,10 @@ class FakeConnection(
     override suspend fun subscribe(id: CharacteristicId): TransportResult<Flow<ByteArray>> =
         attempt(Operation.SUBSCRIBE) { TransportResult.Success(valuesUntilLinkLoss(id)) }
 
-    override suspend fun encrypt(): TransportResult<Unit> = attempt(Operation.ENCRYPT) { TransportResult.Success(Unit) }
+    override suspend fun encrypt(): TransportResult<Unit> {
+        encryptions++
+        return attempt(Operation.ENCRYPT) { TransportResult.Success(Unit) }
+    }
 
     override suspend fun removeBond(): TransportResult<Unit> =
         attempt(Operation.REMOVE_BOND) {
