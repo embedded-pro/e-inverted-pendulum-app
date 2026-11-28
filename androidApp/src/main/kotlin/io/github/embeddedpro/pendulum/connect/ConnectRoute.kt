@@ -26,11 +26,11 @@ private val PERMISSIONS = bluetoothPermissions(Build.VERSION.SDK_INT)
 @Composable
 fun ConnectRoute(
     radio: StateFlow<RadioAvailability>,
-    startScan: () -> Unit,
+    link: ConnectLink,
 ) {
     val context = LocalContext.current
     val activity = checkNotNull(LocalActivity.current) { "the connect screen runs inside an activity" }
-    val connect = viewModel { ConnectViewModel(radio, context.hasPermissions(), startScan) }
+    val connect = viewModel { ConnectViewModel(radio, context.hasPermissions(), link) }
     val state by connect.state.collectAsStateWithLifecycle()
     val askRadio = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     val askPermission =
@@ -46,14 +46,19 @@ fun ConnectRoute(
     }
     ConnectScreen(
         state = state,
-        onScan = {
-            when (connect.onScan()) {
-                ScanStep.ASK_PERMISSION -> askPermission.launch(PERMISSIONS.toTypedArray())
-                ScanStep.ASK_RADIO -> askRadio.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
-                ScanStep.STARTED, ScanStep.NONE -> Unit
-            }
-        },
-        onOpenSettings = { context.startActivity(context.appSettings()) },
+        events =
+            ConnectEvents(
+                onScan = {
+                    when (connect.onScan()) {
+                        ScanStep.ASK_PERMISSION -> askPermission.launch(PERMISSIONS.toTypedArray())
+                        ScanStep.ASK_RADIO -> askRadio.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                        ScanStep.STARTED, ScanStep.NONE -> Unit
+                    }
+                },
+                onRobot = connect::onRobot,
+                onEnd = connect::onEnd,
+                onOpenSettings = { context.startActivity(context.appSettings()) },
+            ),
     )
 }
 

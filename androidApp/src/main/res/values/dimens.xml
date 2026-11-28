@@ -2,4 +2,7 @@
 <resources>
     <dimen name="gutter">16dp</dimen>
     <dimen name="gap">12dp</dimen>
+    <dimen name="bar_width">4dp</dimen>
+    <dimen name="bar_step">5dp</dimen>
+    <dimen name="bar_gap">2dp</dimen>
 </resources>
