@@ -1,6 +1,6 @@
 package io.github.embeddedpro.pendulum.protocol
 
-private const val FLOAT_SIZE = 4
+internal const val FLOAT_SIZE = 4
 private const val BITS_PER_BYTE = 8
 private const val BYTE_MASK = 0xFF
 

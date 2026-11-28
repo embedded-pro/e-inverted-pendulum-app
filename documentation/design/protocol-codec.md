@@ -79,6 +79,7 @@ then show "unknown fault (7)" instead of dropping the message.
 
 A signed axis and a wheel sign are not codes. Their sets are closed: three axes with two directions,
 and two signs. A value outside the set is corrupt, so the codec reports a bad value.
+An axis map that uses one sensor axis twice is also a bad value.
 
 Non-finite numbers in telemetry pass through unchanged. The robot reports an invalid estimate through
 its fault cause; the user interface shows a non-finite reading as a dash.

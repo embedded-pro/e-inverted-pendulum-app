@@ -191,6 +191,13 @@ class CalibrationTest {
     }
 
     @Test
+    fun reportsAxisMapThatRepeatsASensorAxis() {
+        val frame = readAllFrame.copyOf().also { it[5] = 0x01 }
+
+        assertEquals(CodecResult.Failure(CodecError.BAD_VALUE), CalibrationReply.decode(readAll, frame))
+    }
+
+    @Test
     fun reportsSignOutsideTheWheelSignSet() {
         val frame = readAllFrame.copyOf().also { it[14] = 0 }
 

@@ -5,7 +5,9 @@ import kotlin.math.abs
 private const val REQUEST_HEADER_SIZE = 2
 private const val NO_SIDE = 0
 private const val AXIS_COUNT = 3
-private const val FLOAT_SIZE = 4
+private const val AXIS_MAP_SIZE = AXIS_COUNT
+private const val SIGN_SIZE = 1
+private const val GEOMETRY_FLOAT_COUNT = 3
 
 /** Status the robot returns for every calibration request. */
 enum class CalibrationStatus(
@@ -18,6 +20,7 @@ enum class CalibrationStatus(
     MTU_TOO_SMALL(4),
 }
 
+/** Wheel that a sign request changes. */
 enum class WheelSide(
     override val code: Int,
 ) : WireCode {
@@ -40,6 +43,7 @@ enum class SignedAxis(
     internal val sensorAxis: Int get() = abs(code)
 }
 
+/** Direction of a motor or encoder: [INVERTED] reverses it. */
 enum class WheelSign(
     override val code: Int,
 ) : WireCode {
@@ -66,11 +70,13 @@ data class WheelGeometry(
     internal val isFinite: Boolean get() = radius.isFinite() && track.isFinite() && gearRatio.isFinite()
 }
 
+/** One value for each wheel. */
 data class SidePair<out T>(
     val left: T,
     val right: T,
 )
 
+/** Motor and encoder signs and the wheel geometry. */
 data class WheelValues(
     val motorSign: SidePair<WheelSign>,
     val encoderSign: SidePair<WheelSign>,
@@ -121,7 +127,7 @@ sealed class CalibrationRequest(
     data class SetAxisMap(
         val axes: AxisMap,
     ) : CalibrationRequest(CalibrationOperation.SET_AXIS_MAP) {
-        override val payloadSize: Int get() = AXIS_COUNT
+        override val payloadSize: Int get() = AXIS_MAP_SIZE
 
         override fun refusal(): CodecError? = if (axes.usesEachSensorAxisOnce) null else CodecError.OUT_OF_RANGE
 
@@ -162,7 +168,7 @@ sealed class CalibrationRequest(
         val wheel: WheelSide,
         val sign: WheelSign,
     ) : CalibrationRequest(CalibrationOperation.SET_MOTOR_SIGN, wheel.code) {
-        override val payloadSize: Int get() = 1
+        override val payloadSize: Int get() = SIGN_SIZE
 
         override fun writePayload(writer: ByteWriter) {
             writer.int8(sign.code)
@@ -173,7 +179,7 @@ sealed class CalibrationRequest(
         val wheel: WheelSide,
         val sign: WheelSign,
     ) : CalibrationRequest(CalibrationOperation.SET_ENCODER_SIGN, wheel.code) {
-        override val payloadSize: Int get() = 1
+        override val payloadSize: Int get() = SIGN_SIZE
 
         override fun writePayload(writer: ByteWriter) {
             writer.int8(sign.code)
@@ -183,7 +189,7 @@ sealed class CalibrationRequest(
     data class SetGeometry(
         val geometry: WheelGeometry,
     ) : CalibrationRequest(CalibrationOperation.SET_GEOMETRY) {
-        override val payloadSize: Int get() = AXIS_COUNT * FLOAT_SIZE
+        override val payloadSize: Int get() = GEOMETRY_FLOAT_COUNT * FLOAT_SIZE
 
         override fun refusal(): CodecError? = if (geometry.isFinite) null else CodecError.NOT_A_NUMBER
 
@@ -224,6 +230,7 @@ data class CalibrationReply(
                     y = reader.member<SignedAxis>().getOr { return it },
                     z = reader.member<SignedAxis>().getOr { return it },
                 )
+            if (!axes.usesEachSensorAxisOnce) return CodecResult.Failure(CodecError.BAD_VALUE)
             val stillnessLimit = reader.float32() ?: return tooShort()
             val uprightOffset = reader.float32() ?: return tooShort()
             val wheels = readWheels(reader).getOr { return it }
