@@ -7,6 +7,7 @@ import io.github.embeddedpro.pendulum.protocol.Coded
 
 /** Outcome of a calibration request. Nothing is retried. */
 sealed interface CalibrationResult<out T> {
+    /** The robot accepted the request; [value] holds every calibration value read for it. */
     data class Done<out T>(
         val value: T,
     ) : CalibrationResult<T>
