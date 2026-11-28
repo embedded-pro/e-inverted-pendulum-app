@@ -6,15 +6,27 @@ import kotlin.test.assertEquals
 
 class ModeTest {
     @Test
-    fun encodesEachModeCommandAsOneByte() {
+    fun encodesArm() {
         assertContentEquals(bytes(1), ModeCommand.ARM.encode())
+    }
+
+    @Test
+    fun encodesDisarm() {
         assertContentEquals(bytes(2), ModeCommand.DISARM.encode())
+    }
+
+    @Test
+    fun encodesClearFault() {
         assertContentEquals(bytes(3), ModeCommand.CLEAR_FAULT.encode())
+    }
+
+    @Test
+    fun encodesCalibrate() {
         assertContentEquals(bytes(4), ModeCommand.CALIBRATE.encode())
     }
 
     @Test
-    fun decodesInitialStateWithNoCommandYet() {
+    fun decodesInitModeAndNoCommandYet() {
         assertEquals(
             state(RobotMode.INIT, FaultCause.NONE, null, CommandOutcome.NONE_YET),
             ModeState.decode(bytes(0, 0, 0, 0)),
@@ -22,7 +34,7 @@ class ModeTest {
     }
 
     @Test
-    fun decodesCalibratingAfterAcceptedArm() {
+    fun decodesCalibratingModeFallAndAcceptedArm() {
         assertEquals(
             state(RobotMode.CALIBRATING, FaultCause.FALL, ModeCommand.ARM, CommandOutcome.ACCEPTED),
             ModeState.decode(bytes(1, 1, 1, 1)),
@@ -30,7 +42,7 @@ class ModeTest {
     }
 
     @Test
-    fun decodesIdleAfterRefusedDisarm() {
+    fun decodesIdleModeDriverFaultAndRefusedDisarm() {
         assertEquals(
             state(RobotMode.IDLE, FaultCause.DRIVER_FAULT, ModeCommand.DISARM, CommandOutcome.REFUSED),
             ModeState.decode(bytes(2, 2, 2, 2)),
@@ -38,7 +50,7 @@ class ModeTest {
     }
 
     @Test
-    fun decodesArmedAfterClearFault() {
+    fun decodesArmedModeEstimateInvalidAndClearFault() {
         assertEquals(
             state(RobotMode.ARMED, FaultCause.ESTIMATE_INVALID, ModeCommand.CLEAR_FAULT, CommandOutcome.ACCEPTED),
             ModeState.decode(bytes(3, 3, 3, 1)),
@@ -46,7 +58,7 @@ class ModeTest {
     }
 
     @Test
-    fun decodesFaultWithLoopStalledAfterCalibrate() {
+    fun decodesFaultModeLoopStalledAndCalibrate() {
         assertEquals(
             state(RobotMode.FAULT, FaultCause.LOOP_STALLED, ModeCommand.CALIBRATE, CommandOutcome.REFUSED),
             ModeState.decode(bytes(4, 4, 4, 2)),
