@@ -1,0 +1,22 @@
+---
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      patch-minor-action-updates:
+        update-types:
+          - patch
+          - minor
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      patch-minor-gradle-updates:
+        update-types:
+          - patch
+          - minor

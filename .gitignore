@@ -1,0 +1,15 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+captures/
+*.jks
+*.keystore
+play-service-account.json
+xcuserdata/
+megalinter-reports/
+.megalinter_github_conf/
+.claude/plans/

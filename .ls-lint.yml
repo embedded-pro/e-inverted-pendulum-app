@@ -1,0 +1,15 @@
+ls:
+  .dir: kebab-case | snake_case | camelCase
+  .kt: PascalCase
+ignore:
+  - .claude
+  - .git
+  - .github
+  - .gradle
+  - .kotlin
+  - .idea
+  - build
+  - androidApp/build
+  - shared/build
+  - megalinter-reports
+  - .megalinter_github_conf
