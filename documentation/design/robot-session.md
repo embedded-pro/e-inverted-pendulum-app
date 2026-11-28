@@ -2,7 +2,7 @@
 title: "Robot Session Design"
 type: design
 status: draft
-version: 0.3.2
+version: 0.3.3
 component: "robot-session"
 date: 2026-11-28
 ---
@@ -12,7 +12,7 @@ date: 2026-11-28
 | Title     | Robot Session Design |
 | Type      | design               |
 | Status    | draft                |
-| Version   | 0.3.2                |
+| Version   | 0.3.3                |
 | Component | robot-session        |
 | Date      | 2026-11-28           |
 
@@ -115,7 +115,8 @@ The session builds each request with the codec, sends it, and decodes the reply.
 - **Parameters:** describe each parameter index of the active strategy the same way.
 - **Write:** check the value against the parameter's range before sending. The reply carries the value
   the robot now holds, which replaces the shown value whether the write was accepted or refused.
-- **Calibration:** read all values; after each accepted change, read all values again.
+- **Calibration:** read all values; after each accepted change, read all values again. No other request
+  goes between a change and its read. When that read fails, the result still says the change was accepted.
 
 A list stops at the first request that is not accepted, and reports that result. A malformed reply,
 a timeout or a link error ends the request with that error. Nothing is retried.
