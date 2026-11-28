@@ -2,6 +2,7 @@ package io.github.embeddedpro.pendulum.link
 
 import io.github.embeddedpro.pendulum.protocol.DeviceInformationService
 import io.github.embeddedpro.pendulum.protocol.RobotService
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.take
@@ -32,11 +33,20 @@ class FakeTransportTest {
         }
 
     @Test
-    fun connectReplaysScriptedFailure() =
+    fun connectReplaysScriptedFailuresThenSucceeds() =
         runTest {
-            transport.connectFailure = TransportError.TIMEOUT
+            transport.connectFailures += listOf(TransportError.TIMEOUT, TransportError.OPERATION_FAILED)
 
-            assertEquals(TransportResult.Failure(TransportError.TIMEOUT), transport.connect(robot.address))
+            val results = List(3) { transport.connect(robot.address) }
+
+            assertEquals(
+                listOf(
+                    TransportResult.Failure(TransportError.TIMEOUT),
+                    TransportResult.Failure(TransportError.OPERATION_FAILED),
+                    TransportResult.Success(robot),
+                ),
+                results,
+            )
         }
 
     @Test
@@ -86,8 +96,8 @@ class FakeTransportTest {
     fun notificationsArriveInOrderForTheirCharacteristicOnly() =
         runTest {
             transport.connect(robot.address)
-            val received =
-                async(start = CoroutineStart.UNDISPATCHED) { robot.notifications(telemetry).take(2).toList() }
+            val values = robot.subscribe(telemetry).valueOrNull() ?: error("subscribe failed")
+            val received = async(start = CoroutineStart.UNDISPATCHED) { values.take(2).toList() }
 
             robot.notify(telemetry, byteArrayOf(1))
             robot.notify(mode, byteArrayOf(9))
@@ -97,13 +107,64 @@ class FakeTransportTest {
         }
 
     @Test
-    fun encryptReplaysScriptedResultsInOrder() =
+    fun notificationsCompleteOnLinkLoss() =
         runTest {
-            robot.encryptResults += TransportResult.Failure(TransportError.ENCRYPTION_FAILED)
+            transport.connect(robot.address)
+            val values = robot.subscribe(telemetry).valueOrNull() ?: error("subscribe failed")
+            val received = async(start = CoroutineStart.UNDISPATCHED) { values.toList() }
+
+            robot.notify(telemetry, byteArrayOf(1))
+            robot.drop()
+
+            assertEquals(listOf(listOf<Byte>(1)), received.await().map { it.toList() })
+        }
+
+    @Test
+    fun subscribeReplaysScriptedFailure() =
+        runTest {
+            transport.connect(robot.address)
+            robot.fail(FakeConnection.Operation.SUBSCRIBE, TransportError.OPERATION_FAILED)
+
+            assertEquals(TransportResult.Failure(TransportError.OPERATION_FAILED), robot.subscribe(telemetry))
+        }
+
+    @Test
+    fun encryptFailsOnceWhenScripted() =
+        runTest {
+            robot.fail(FakeConnection.Operation.ENCRYPT, TransportError.ENCRYPTION_FAILED)
             transport.connect(robot.address)
 
-            assertEquals(TransportResult.Failure(TransportError.ENCRYPTION_FAILED), robot.encrypt())
-            assertEquals(TransportResult.Success(Unit), robot.encrypt())
+            val results = List(2) { robot.encrypt() }
+
+            assertEquals(
+                listOf(TransportResult.Failure(TransportError.ENCRYPTION_FAILED), TransportResult.Success(Unit)),
+                results,
+            )
+        }
+
+    @Test
+    fun readReplaysScriptedFailure() =
+        runTest {
+            robot.values[softwareRevision] = "1.0".encodeToByteArray()
+            robot.fail(FakeConnection.Operation.READ, TransportError.TIMEOUT)
+            transport.connect(robot.address)
+
+            assertEquals(TransportResult.Failure(TransportError.TIMEOUT), robot.read(softwareRevision))
+        }
+
+    @Test
+    fun gateHoldsWriteWithoutResponseInFlight() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            robot.unacknowledgedWriteGate = gate
+            transport.connect(robot.address)
+
+            val write =
+                async(start = CoroutineStart.UNDISPATCHED) { robot.writeWithoutResponse(motion, byteArrayOf(0)) }
+
+            assertFalse(write.isCompleted)
+            gate.complete(Unit)
+            assertEquals(TransportResult.Success(Unit), write.await())
         }
 
     @Test

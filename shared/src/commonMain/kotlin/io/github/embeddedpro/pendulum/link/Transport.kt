@@ -28,6 +28,8 @@ data class Advertisement(
 enum class TransportError {
     TIMEOUT,
     DISCONNECTED,
+
+    /** The service or the characteristic does not exist on the device. */
     NOT_FOUND,
     ENCRYPTION_FAILED,
     PAIRING_FAILED,
@@ -58,10 +60,14 @@ interface Transport {
     /** Advertisements of devices that advertise [service], until the collector stops. */
     fun scan(service: String): Flow<Advertisement>
 
+    /** Connects and discovers the services; a successful connect is ready for reads and writes. */
     suspend fun connect(address: String): TransportResult<Connection>
 }
 
-/** One connected device. Operations run one at a time; each fails with DISCONNECTED after link loss. */
+/**
+ * One connected device. The implementation runs one operation at a time and queues concurrent calls.
+ * Every operation fails with DISCONNECTED after link loss.
+ */
 interface Connection {
     val address: String
     val isConnected: StateFlow<Boolean>
@@ -79,8 +85,11 @@ interface Connection {
         value: ByteArray,
     ): TransportResult<Unit>
 
-    /** Values the device notifies on [id], in arrival order. */
-    fun notifications(id: CharacteristicId): Flow<ByteArray>
+    /**
+     * Enables notifications on [id]. The flow holds the values in arrival order
+     * and completes when the link is lost.
+     */
+    suspend fun subscribe(id: CharacteristicId): TransportResult<Flow<ByteArray>>
 
     /** Pairs when there is no bond, else encrypts with the bond. */
     suspend fun encrypt(): TransportResult<Unit>
