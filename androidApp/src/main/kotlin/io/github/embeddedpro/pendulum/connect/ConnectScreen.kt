@@ -202,12 +202,15 @@ private fun failureText(failure: FailureMessage): String =
     }
 
 @Composable
-private fun otherMajorText(failure: FailureMessage.OtherMajor): String =
-    stringResource(
-        if (failure.updateApp) R.string.failure_other_major_update_app else R.string.failure_other_major_update_firmware,
-        failure.robot,
-        failure.app,
-    )
+private fun otherMajorText(failure: FailureMessage.OtherMajor): String {
+    val text =
+        if (failure.updateApp) {
+            R.string.failure_other_major_update_app
+        } else {
+            R.string.failure_other_major_update_firmware
+        }
+    return stringResource(text, failure.robot, failure.app)
+}
 
 private fun noticeText(notice: Notice): Int? =
     when (notice) {
