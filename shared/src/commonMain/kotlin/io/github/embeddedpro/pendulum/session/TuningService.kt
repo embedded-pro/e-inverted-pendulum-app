@@ -12,49 +12,67 @@ import io.github.embeddedpro.pendulum.protocol.TuningBody
 import io.github.embeddedpro.pendulum.protocol.TuningReply
 import io.github.embeddedpro.pendulum.protocol.TuningRequest
 import io.github.embeddedpro.pendulum.protocol.TuningStatus
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Strategies and parameters of the robot's balance control; see the robot session design, Part F.
- * One request is in flight at a time. The robot decides whether a change is allowed in its mode.
+ * One operation runs at a time, so a list never mixes with a change. The robot decides whether a
+ * change is allowed in its mode.
  */
 class TuningService internal constructor(
     link: LinkDataPath,
     private val usable: () -> Boolean,
 ) {
     private val queue = RequestQueue(link, CharacteristicId(RobotService.service, RobotService.tuning))
+    private val operation = Mutex()
 
     /** Describes each strategy from index 0 until the count the robot reports. */
     suspend fun strategies(): TuningResult<StrategyList> =
-        describeAll<TuningBody.Strategy, TuningBody.Strategy>(
-            TuningRequest::DescribeStrategy,
-            count = { it.count },
-            item = { _, strategy -> strategy },
-        ).map { strategies -> StrategyList(strategies.map { it.name }, strategies.first().active) }
+        operation.withLock {
+            when (
+                val described =
+                    describeAll(
+                        TuningRequest::DescribeStrategy,
+                        TuningBody.Strategy::count,
+                    ) { _, it -> it }
+            ) {
+                is TuningResult.NotDone -> described
+                is TuningResult.Done -> strategyList(described.value)
+            }
+        }
 
     /** Describes each parameter of the active strategy from index 0 until the count the robot reports. */
     suspend fun parameters(): TuningResult<List<ParameterDescription>> =
-        describeAll<TuningBody.Parameter, ParameterDescription>(
-            TuningRequest::DescribeParameter,
-            count = { it.count },
-            item = {
-                index,
-                parameter,
-                ->
-                ParameterDescription(index, parameter.name, parameter.value, parameter.range)
-            },
-        )
+        operation.withLock { describeAll(TuningRequest::DescribeParameter, TuningBody.Parameter::count, ::description) }
 
-    suspend fun select(strategy: Int): TuningResult<Unit> = exchange(TuningRequest.SelectStrategy(strategy)).map { }
+    /** Makes [strategy] the active one. */
+    suspend fun select(strategy: Int): TuningResult<Unit> =
+        operation.withLock { exchange(TuningRequest.SelectStrategy(strategy)).map { } }
 
     /** Writes [value] when it is inside the parameter's range; the result holds the value the robot now has. */
     suspend fun write(
         parameter: ParameterDescription,
         value: Float,
     ): TuningResult<Float> =
-        exchange(TuningRequest.WriteParameter(parameter.index, value, parameter.range))
-            .body<TuningBody.StoredValue>()
-            .map { it.value }
+        operation.withLock {
+            exchange(TuningRequest.WriteParameter(parameter.index, value, parameter.range))
+                .body<TuningBody.StoredValue>()
+                .map { it.value }
+        }
 
+    private fun strategyList(strategies: List<TuningBody.Strategy>): TuningResult<StrategyList> {
+        val active = strategies.first().active
+        if (active !in strategies.indices) return TuningResult.Malformed(CodecError.BAD_VALUE)
+        return TuningResult.Done(StrategyList(strategies.map { it.name }, active))
+    }
+
+    private fun description(
+        index: Int,
+        parameter: TuningBody.Parameter,
+    ) = ParameterDescription(index, parameter.name, parameter.value, parameter.range)
+
+    /** Every item, or the first result that is not done; Malformed when the robot's counts disagree. */
     private suspend inline fun <reified B : TuningBody, R> describeAll(
         request: (Int) -> TuningRequest,
         count: (B) -> Int,
@@ -65,12 +83,17 @@ class TuningService internal constructor(
                 is TuningResult.NotDone -> return described
                 is TuningResult.Done -> described.value
             }
+        val total = count(first)
+        if (total == 0) return TuningResult.Malformed(CodecError.BAD_VALUE)
         val items = mutableListOf(item(0, first))
-        for (index in 1 until count(first)) {
-            when (val described = exchange(request(index)).body<B>()) {
-                is TuningResult.NotDone -> return described
-                is TuningResult.Done -> items += item(index, described.value)
-            }
+        for (index in 1 until total) {
+            val next =
+                when (val described = exchange(request(index)).body<B>()) {
+                    is TuningResult.NotDone -> return described
+                    is TuningResult.Done -> described.value
+                }
+            if (count(next) != total) return TuningResult.Malformed(CodecError.BAD_VALUE)
+            items += item(index, next)
         }
         return TuningResult.Done(items)
     }

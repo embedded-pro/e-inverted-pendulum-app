@@ -24,13 +24,15 @@ sealed interface TuningResult<out T> {
     /** The link is not ready or tuning is not usable; nothing was sent. */
     data object NotUsable : NotDone
 
-    /** The value or index is outside its range; nothing was sent. */
+    /** The value is not a number, or the value or index is outside its range; nothing was sent. */
     data object OutOfRange : NotDone
 
+    /** The link reported [error], or no reply came in time. */
     data class Failed(
         val error: TransportError,
     ) : NotDone
 
+    /** A reply could not be decoded, or a list's replies disagree with each other. */
     data class Malformed(
         val error: CodecError,
     ) : NotDone
