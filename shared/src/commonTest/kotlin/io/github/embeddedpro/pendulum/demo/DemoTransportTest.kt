@@ -153,6 +153,56 @@ class DemoTransportTest {
         }
 
     @Test
+    fun readOfAnUnknownCharacteristicIsNotFound() =
+        runTest {
+            assertEquals(TransportResult.Failure(TransportError.NOT_FOUND), connected().read(MOTION))
+        }
+
+    @Test
+    fun writeToAnUnknownCharacteristicIsNotFound() =
+        runTest {
+            assertEquals(TransportResult.Failure(TransportError.NOT_FOUND), connected().write(MOTION, ByteArray(8)))
+        }
+
+    @Test
+    fun motionToAnotherCharacteristicIsNotFound() =
+        runTest {
+            assertEquals(
+                TransportResult.Failure(TransportError.NOT_FOUND),
+                connected().writeWithoutResponse(MODE, ByteArray(1)),
+            )
+        }
+
+    @Test
+    fun bondRemovalSucceeds() =
+        runTest {
+            assertEquals(TransportResult.Success(Unit), connected().removeBond())
+        }
+
+    @Test
+    fun secondDisconnectDoesNothing() =
+        runTest {
+            val connection = connected()
+            connection.disconnect()
+
+            connection.disconnect()
+
+            assertFalse(connection.isConnected.value)
+        }
+
+    @Test
+    fun shortMotionValueIsIgnored() =
+        runTest {
+            assertEquals(TransportResult.Success(Unit), connected().writeWithoutResponse(MOTION, ByteArray(3)))
+        }
+
+    @Test
+    fun emptyModeCommandIsIgnored() =
+        runTest {
+            assertEquals(TransportResult.Success(Unit), connected().write(MODE, ByteArray(0)))
+        }
+
+    @Test
     fun motionWriteIsAccepted() =
         runTest {
             val result = connected().writeWithoutResponse(MOTION, ByteArray(8))
