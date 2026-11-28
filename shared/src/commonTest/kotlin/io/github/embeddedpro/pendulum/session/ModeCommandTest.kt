@@ -2,24 +2,28 @@ package io.github.embeddedpro.pendulum.session
 
 import io.github.embeddedpro.pendulum.link.CharacteristicId
 import io.github.embeddedpro.pendulum.link.TransportError
-import io.github.embeddedpro.pendulum.protocol.Coded
 import io.github.embeddedpro.pendulum.protocol.ModeCommand
-import io.github.embeddedpro.pendulum.protocol.RobotMode
 import io.github.embeddedpro.pendulum.protocol.RobotService
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ModeCommandTest {
     private val link = FakeRobotLink()
     private val mode = CharacteristicId(RobotService.service, RobotService.mode)
 
+    private fun frame(vararg bytes: Int) = ByteArray(bytes.size) { bytes[it].toByte() }
+
     private fun robotMode(vararg bytes: Int) {
-        link.values[mode] = ByteArray(bytes.size) { bytes[it].toByte() }
+        link.values[mode] = frame(*bytes)
     }
 
     private fun TestScope.readySession(): RobotSession =
@@ -78,18 +82,91 @@ class ModeCommandTest {
         }
 
     @Test
-    fun commandShowsTheModeItReadBack() =
+    fun commandLeavesTheShownModeToNotifications() =
         runTest {
             val session = readySession()
             robotMode(3, 0, 1, 1)
 
             session.command(ModeCommand.ARM)
 
-            assertEquals(
-                Coded.Known(RobotMode.ARMED),
-                session.state.value.mode
-                    ?.mode,
-            )
+            assertNull(session.state.value.mode)
+        }
+
+    @Test
+    fun firstReadWaitsOneRobotTick() =
+        runTest {
+            val session = readySession()
+            robotMode(3, 0, 1, 1)
+            link.log.clear()
+            async(start = CoroutineStart.UNDISPATCHED) { session.command(ModeCommand.ARM) }
+
+            advanceTimeBy(49)
+
+            assertEquals(emptyList(), link.log)
+        }
+
+    @Test
+    fun staleReadIsReadAgain() =
+        runTest {
+            val session = readySession()
+            link.scriptedReads[mode] = ArrayDeque(listOf(frame(2, 0, 0, 0)))
+            robotMode(3, 0, 1, 1)
+
+            assertEquals(CommandResult.Accepted, session.command(ModeCommand.ARM))
+        }
+
+    @Test
+    fun fourStaleReadsGiveUnknown() =
+        runTest {
+            val session = readySession()
+            robotMode(2, 0, 0, 0)
+
+            assertEquals(CommandResult.Unknown, session.command(ModeCommand.ARM))
+        }
+
+    @Test
+    fun staleReadsNeverWriteTheCommandAgain() =
+        runTest {
+            val session = readySession()
+            robotMode(2, 0, 0, 0)
+
+            session.command(ModeCommand.ARM)
+
+            assertEquals(1, link.writes.size)
+        }
+
+    @Test
+    fun malformedReadBackIsCounted() =
+        runTest {
+            val session = readySession()
+            link.scriptedReads[mode] = ArrayDeque(listOf(frame(3, 0)))
+            robotMode(3, 0, 1, 1)
+
+            session.command(ModeCommand.ARM)
+
+            assertEquals(1, session.state.value.droppedFrames)
+        }
+
+    @Test
+    fun missingOutcomeGivesUnknown() =
+        runTest {
+            val session = readySession()
+            robotMode(3, 0, 1, 0)
+
+            assertEquals(CommandResult.Unknown, session.command(ModeCommand.ARM))
+        }
+
+    @Test
+    fun secondCommandWaitsForTheFirst() =
+        runTest {
+            val session = readySession()
+            robotMode(3, 0, 1, 1)
+
+            async(start = CoroutineStart.UNDISPATCHED) { session.command(ModeCommand.ARM) }
+            async(start = CoroutineStart.UNDISPATCHED) { session.command(ModeCommand.DISARM) }
+            runCurrent()
+
+            assertEquals(1, link.writes.size)
         }
 
     @Test

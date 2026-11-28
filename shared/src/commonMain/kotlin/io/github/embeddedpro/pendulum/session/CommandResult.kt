@@ -8,7 +8,10 @@ sealed interface CommandResult {
 
     data object Refused : CommandResult
 
-    /** The mode read back reports another command; another command came between. */
+    /**
+     * The outcome could not be told: every read back reported another command or a malformed frame,
+     * or the robot reported no outcome or an unknown one.
+     */
     data object Unknown : CommandResult
 
     /** The link is not ready or the mode feature is not usable; nothing was sent. */

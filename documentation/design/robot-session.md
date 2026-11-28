@@ -2,7 +2,7 @@
 title: "Robot Session Design"
 type: design
 status: draft
-version: 0.2.0
+version: 0.3.0
 component: "robot-session"
 date: 2026-11-28
 ---
@@ -12,7 +12,7 @@ date: 2026-11-28
 | Title     | Robot Session Design |
 | Type      | design               |
 | Status    | draft                |
-| Version   | 0.2.0                |
+| Version   | 0.3.0                |
 | Component | robot-session        |
 | Date      | 2026-11-28           |
 
@@ -72,9 +72,12 @@ subscription fails is removed from the usable set for the rest of the link.
 
 ### Part C — Mode commands
 
-A mode command is an acknowledged write of one command byte. After the acknowledgement the session
-reads the mode value. When its last command is the one just sent, its outcome is the result: accepted
-or refused. Otherwise the result is unknown. The session never retries a refused command; the
+A mode command is an acknowledged write of one command byte. One command is in flight at a time. The
+robot records the command at once but updates its readable mode value only on its next tick, so after
+the acknowledgement the session waits 50 ms and reads the mode value. When its last command is the one
+just sent, its outcome is the result: accepted or refused. Otherwise the session reads again, every
+50 ms, at most four times, and then reports unknown. It never writes the command again. The shown mode
+comes from the mode notification, not from this read. The session never retries a refused command; the
 operator decides. The robot's supervisor decides whether a command is allowed in the current mode.
 
 ### Part D — Driving
@@ -241,13 +244,13 @@ graph LR
 
 ## Constraints & Limitations
 
-| Constraint         | Value / Description                                                        |
-|--------------------|----------------------------------------------------------------------------|
-| Drive rate         | 20 Hz; ten writes inside the robot's 500 ms command timeout                |
-| Release            | Ramp at 0.5 m/s² and 1.6 rad/s², then silence                              |
-| Background delay   | 60 s before the link ends                                                  |
-| Mode outcome       | Read after the acknowledged write; unknown if another command came between |
-| Tuning description | One request per strategy and per parameter; a large strategy takes longer  |
+| Constraint         | Value / Description                                                                                                                                                                |
+|--------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Drive rate         | 20 Hz; ten writes inside the robot's 500 ms command timeout                                                                                                                        |
+| Release            | Ramp at 0.5 m/s² and 1.6 rad/s², then silence                                                                                                                                      |
+| Background delay   | 60 s before the link ends                                                                                                                                                          |
+| Mode outcome       | Read 50 ms after the write, up to four reads. The same command with the same outcome twice in a row cannot be told from the earlier one: the mode value carries no sequence number |
+| Tuning description | One request per strategy and per parameter; a large strategy takes longer                                                                                                          |
 
 ---
 

@@ -15,6 +15,7 @@ import io.github.embeddedpro.pendulum.protocol.TelemetrySample
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,13 +23,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private val MODE = CharacteristicId(RobotService.service, RobotService.mode)
 private val TELEMETRY = CharacteristicId(RobotService.service, RobotService.telemetry)
+private const val READ_BACK_INTERVAL_MS = 50L
+private const val READ_BACK_ATTEMPTS = 4
 
 /**
- * The robot as the user interface sees it; see the robot session design. All work runs in [scope],
- * which must run on one thread; call the commands from that thread too.
+ * The robot as the user interface sees it; see the robot session design. Following the link runs in
+ * [scope], which must run on one thread. Commands may be called from any thread.
  */
 class RobotSession(
     private val link: RobotLink,
@@ -36,6 +41,7 @@ class RobotSession(
 ) {
     private val mutableState = MutableStateFlow(SessionState(link = link.state.value))
     private var modeNotifications = 0
+    private val commandInFlight = Mutex()
 
     val state: StateFlow<SessionState> = mutableState.asStateFlow()
 
@@ -43,29 +49,44 @@ class RobotSession(
         scope.launch { link.state.collectLatest(::follow) }
     }
 
-    /** Sends [command] and reports the robot's outcome, read back from the mode value. Never retried. */
-    suspend fun command(command: ModeCommand): CommandResult {
-        if (ProtocolFeature.MODE !in mutableState.value.features) return CommandResult.NotUsable
-        val written = link.write(MODE, command.encode())
-        if (written is TransportResult.Failure) return CommandResult.Failed(written.error)
-        val frame =
-            when (val read = link.read(MODE)) {
-                is TransportResult.Failure -> return CommandResult.Failed(read.error)
-                is TransportResult.Success -> read.value
-            }
-        val mode = ModeState.decode(frame).valueOrNull() ?: return CommandResult.Unknown
-        showMode(mode)
-        return outcomeOf(mode, command)
+    /**
+     * Sends [command] and reports the robot's outcome, read back from the mode value. One command is in
+     * flight at a time. The robot updates the readable value on its next tick, so the first read waits
+     * one tick and a stale read is read again, at most four times. The command is never written again.
+     * The shown mode comes from the mode notification, not from this read.
+     */
+    suspend fun command(command: ModeCommand): CommandResult =
+        commandInFlight.withLock {
+            if (ProtocolFeature.MODE !in mutableState.value.features) return CommandResult.NotUsable
+            val written = link.write(MODE, command.encode())
+            if (written is TransportResult.Failure) return CommandResult.Failed(written.error)
+            readOutcome(command)
+        }
+
+    private suspend fun readOutcome(command: ModeCommand): CommandResult {
+        repeat(READ_BACK_ATTEMPTS) {
+            delay(READ_BACK_INTERVAL_MS)
+            val frame =
+                when (val read = link.read(MODE)) {
+                    is TransportResult.Failure -> return CommandResult.Failed(read.error)
+                    is TransportResult.Success -> read.value
+                }
+            val mode = decodeCounted(frame) ?: return@repeat
+            if (mode.lastCommand == Coded.Known(command)) return outcomeOf(mode)
+        }
+        return CommandResult.Unknown
     }
 
-    private fun outcomeOf(
-        mode: ModeState,
-        command: ModeCommand,
-    ): CommandResult =
-        when {
-            mode.lastCommand != Coded.Known(command) -> CommandResult.Unknown
-            mode.outcome == Coded.Known(CommandOutcome.ACCEPTED) -> CommandResult.Accepted
-            mode.outcome == Coded.Known(CommandOutcome.REFUSED) -> CommandResult.Refused
+    private fun decodeCounted(frame: ByteArray): ModeState? {
+        var decoded: ModeState? = null
+        accept(ModeState.decode(frame)) { decoded = it }
+        return decoded
+    }
+
+    private fun outcomeOf(mode: ModeState): CommandResult =
+        when (mode.outcome) {
+            Coded.Known(CommandOutcome.ACCEPTED) -> CommandResult.Accepted
+            Coded.Known(CommandOutcome.REFUSED) -> CommandResult.Refused
             else -> CommandResult.Unknown
         }
 
