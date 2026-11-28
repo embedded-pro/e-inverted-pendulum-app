@@ -62,7 +62,8 @@ class DrivingTest {
             advanceTimeBy(51)
 
             val (velocity, yawRate) = sent().last()
-            assertEquals(0.975f to 1.52f, velocity.round() to yawRate.round())
+            assertEquals(0.975f, velocity, absoluteTolerance = 1e-4f)
+            assertEquals(1.52f, yawRate, absoluteTolerance = 1e-4f)
         }
 
     @Test
@@ -136,6 +137,60 @@ class DrivingTest {
             advanceTimeBy(1_000)
 
             assertEquals(sentBeforeReturn, link.motion.size)
+        }
+
+    @Test
+    fun touchHeldThroughTwoReconnectAttemptsIsIgnored() =
+        runTest {
+            val session = readySession()
+            session.drive(velocity = 0.5f, yawRate = 0.0f)
+            runCurrent()
+            link.state.value = LinkState.Reconnecting("00:80:E1:26:4A:1C", attempt = 1)
+            runCurrent()
+            link.state.value = LinkState.Reconnecting("00:80:E1:26:4A:1C", attempt = 2)
+            runCurrent()
+            link.ready()
+            runCurrent()
+            val sentBeforeTouch = link.motion.size
+
+            session.drive(velocity = 0.5f, yawRate = 0.0f)
+            advanceTimeBy(1_000)
+
+            assertEquals(sentBeforeTouch, link.motion.size)
+        }
+
+    @Test
+    fun touchHeldThroughALinkLossAndTheBackgroundIsIgnored() =
+        runTest {
+            val session = readySession()
+            session.drive(velocity = 0.5f, yawRate = 0.0f)
+            runCurrent()
+            link.state.value = LinkState.Reconnecting("00:80:E1:26:4A:1C", attempt = 1)
+            runCurrent()
+            link.ready()
+            session.onBackground()
+            session.onForeground()
+            runCurrent()
+            val sentBeforeTouch = link.motion.size
+
+            session.drive(velocity = 0.5f, yawRate = 0.0f)
+            advanceTimeBy(1_000)
+
+            assertEquals(sentBeforeTouch, link.motion.size)
+        }
+
+    @Test
+    fun endOfNotificationsStopsDrivingWhenTheLinkStateWasMissed() =
+        runTest {
+            val session = readySession()
+            session.drive(velocity = 0.5f, yawRate = 0.0f)
+            advanceTimeBy(101)
+            val sentBeforeLoss = link.motion.size
+
+            link.endNotifications()
+            advanceTimeBy(1_000)
+
+            assertEquals(sentBeforeLoss, link.motion.size)
         }
 
     @Test
@@ -223,5 +278,150 @@ class DrivingTest {
             assertEquals(20, link.motion.size)
         }
 
-    private fun Float.round(): Float = kotlin.math.round(this * 1000) / 1000
+    @Test
+    fun yawRampAloneEndsWithZeroAfterOneSecond() =
+        runTest {
+            val session = readySession()
+            session.drive(velocity = 0.0f, yawRate = 1.6f)
+            runCurrent()
+
+            session.release()
+            advanceTimeBy(1_100)
+
+            assertEquals(0.0f to 0.0f, sent().last())
+        }
+
+    @Test
+    fun touchAfterTheRampEndedDrivesAgain() =
+        runTest {
+            val session = readySession()
+            session.drive(velocity = 1.0f, yawRate = 0.0f)
+            runCurrent()
+            session.release()
+            advanceTimeBy(2_100)
+
+            session.drive(velocity = 0.2f, yawRate = 0.0f)
+            advanceTimeBy(51)
+
+            assertEquals(0.2f to 0.0f, sent().last())
+        }
+
+    @Test
+    fun releaseBeforeAnyDriveSendsNothing() =
+        runTest {
+            val session = readySession()
+
+            session.release()
+            advanceTimeBy(1_000)
+
+            assertEquals(0, link.motion.size)
+        }
+
+    @Test
+    fun twoQuickTouchesKeepTheRate() =
+        runTest {
+            val session = readySession()
+
+            session.drive(velocity = 0.3f, yawRate = 0.0f)
+            session.drive(velocity = 0.4f, yawRate = 0.0f)
+            advanceTimeBy(1_000)
+
+            assertEquals(20, link.motion.size)
+        }
+
+    @Test
+    fun linkLossDuringTheRampStopsIt() =
+        runTest {
+            val session = readySession()
+            session.drive(velocity = 1.0f, yawRate = 0.0f)
+            runCurrent()
+            session.release()
+            advanceTimeBy(501)
+            val sentBeforeLoss = link.motion.size
+
+            link.state.value = LinkState.Reconnecting("00:80:E1:26:4A:1C", attempt = 1)
+            advanceTimeBy(1_000)
+
+            assertEquals(sentBeforeLoss, link.motion.size)
+        }
+
+    @Test
+    fun backgroundDuringTheRampStopsIt() =
+        runTest {
+            val session = readySession()
+            session.drive(velocity = 1.0f, yawRate = 0.0f)
+            runCurrent()
+            session.release()
+            advanceTimeBy(501)
+            val sentBeforeBackground = link.motion.size
+
+            session.onBackground()
+            advanceTimeBy(1_000)
+
+            assertEquals(sentBeforeBackground, link.motion.size)
+        }
+
+    @Test
+    fun touchHeldThroughALinkLossIsIgnored() =
+        runTest {
+            val session = readySession()
+            session.drive(velocity = 0.5f, yawRate = 0.0f)
+            runCurrent()
+            link.state.value = LinkState.Reconnecting("00:80:E1:26:4A:1C", attempt = 1)
+            runCurrent()
+            link.ready()
+            runCurrent()
+            val sentBeforeTouch = link.motion.size
+
+            session.drive(velocity = 0.5f, yawRate = 0.0f)
+            advanceTimeBy(1_000)
+
+            assertEquals(sentBeforeTouch, link.motion.size)
+        }
+
+    @Test
+    fun newTouchAfterALinkLossDrives() =
+        runTest {
+            val session = readySession()
+            session.drive(velocity = 0.5f, yawRate = 0.0f)
+            runCurrent()
+            link.state.value = LinkState.Reconnecting("00:80:E1:26:4A:1C", attempt = 1)
+            runCurrent()
+            link.ready()
+            session.release()
+
+            session.drive(velocity = 0.2f, yawRate = 0.0f)
+            advanceTimeBy(51)
+
+            assertEquals(0.2f to 0.0f, sent().last())
+        }
+
+    @Test
+    fun newTouchAfterTheBackgroundDrives() =
+        runTest {
+            val session = readySession()
+            session.drive(velocity = 0.5f, yawRate = 0.0f)
+            runCurrent()
+            session.onBackground()
+            session.onForeground()
+            session.release()
+
+            session.drive(velocity = 0.2f, yawRate = 0.0f)
+            advanceTimeBy(51)
+
+            assertEquals(0.2f to 0.0f, sent().last())
+        }
+
+    @Test
+    fun secondBackgroundKeepsTheFirstTimer() =
+        runTest {
+            val session = readySession()
+            session.onBackground()
+            advanceTimeBy(30_000)
+
+            session.onBackground()
+            advanceTimeBy(30_001)
+
+            assertEquals(1, link.disconnects)
+        }
 }

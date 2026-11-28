@@ -15,7 +15,6 @@ import io.github.embeddedpro.pendulum.protocol.RobotService
 import io.github.embeddedpro.pendulum.protocol.TelemetrySample
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -32,12 +31,10 @@ private val MODE = CharacteristicId(RobotService.service, RobotService.mode)
 private val TELEMETRY = CharacteristicId(RobotService.service, RobotService.telemetry)
 private const val READ_BACK_INTERVAL_MS = 50L
 private const val READ_BACK_ATTEMPTS = 4
-private const val BACKGROUND_LINK_MS = 60_000L
 
 /**
  * The robot as the user interface sees it; see the robot session design. Following the link and
- * driving run in [scope], which must run on one thread; call the driving and lifecycle functions from
- * that thread. Commands may be called from any thread.
+ * driving run in [scope], which must run on one thread. Every public call may come from any thread.
  */
 class RobotSession(
     private val link: RobotLink,
@@ -46,9 +43,7 @@ class RobotSession(
     private val mutableState = MutableStateFlow(SessionState(link = link.state.value))
     private var modeNotifications = 0
     private val commandInFlight = Mutex()
-    private val driver = Driver(link, scope)
-    private var foreground = true
-    private var backgroundTimer: Job? = null
+    private val driving = DriveController(link, scope) { ProtocolFeature.MOTION in mutableState.value.features }
 
     val state: StateFlow<SessionState> = mutableState.asStateFlow()
 
@@ -58,38 +53,22 @@ class RobotSession(
 
     /**
      * Drives with [velocity] in m/s and [yawRate] in rad/s from the next tick, at 20 Hz. Ignored in the
-     * background, when motion is not usable, or when a setpoint is outside the robot's range.
+     * background, when motion is not usable, when a setpoint is outside the robot's range, or after an
+     * interruption until [release].
      */
     fun drive(
         velocity: Float,
         yawRate: Float,
-    ) {
-        if (foreground && ProtocolFeature.MOTION in mutableState.value.features) {
-            driver.drive(MotionCommand(velocity, yawRate))
-        }
-    }
+    ) = driving.drive(MotionCommand(velocity, yawRate))
 
     /** The operator let go: ramp the setpoints to zero at the robot's decay rate, then send nothing. */
-    fun release() = driver.release()
+    fun release() = driving.release()
 
     /** The app left the foreground: stop driving now, and end the link after 60 s. */
-    fun onBackground() {
-        foreground = false
-        driver.stop()
-        backgroundTimer?.cancel()
-        backgroundTimer =
-            scope.launch {
-                delay(BACKGROUND_LINK_MS)
-                link.disconnect()
-            }
-    }
+    fun onBackground() = driving.onBackground()
 
     /** The app returned: keep the link. Driving needs a new touch. */
-    fun onForeground() {
-        foreground = true
-        backgroundTimer?.cancel()
-        backgroundTimer = null
-    }
+    fun onForeground() = driving.onForeground()
 
     /**
      * Sends [command] and reports the robot's outcome, read back from the mode value. One command is in
@@ -141,7 +120,7 @@ class RobotSession(
                 SessionState(link = linkState, droppedFrames = previous.droppedFrames)
             }
         }
-        if (linkState !is LinkState.Ready) return driver.stop()
+        if (linkState !is LinkState.Ready) return driving.linkLost()
         coroutineScope {
             if (ProtocolFeature.TELEMETRY in features) launch { followTelemetry() }
             if (ProtocolFeature.MODE in features) followMode()
@@ -156,6 +135,7 @@ class RobotSession(
                     modeNotifications++
                     accept(ModeState.decode(frame), ::showMode)
                 }
+                driving.linkLost()
             }
             readModeUnlessNotified()
         }
@@ -170,6 +150,7 @@ class RobotSession(
     private suspend fun followTelemetry() {
         val frames = subscribeOrDisable(TELEMETRY, ProtocolFeature.TELEMETRY) ?: return
         frames.collect { frame -> accept(TelemetrySample.decode(frame), ::showTelemetry) }
+        driving.linkLost()
     }
 
     /** Notifications on [id], or null after removing [feature] from the usable set when the subscription fails. */

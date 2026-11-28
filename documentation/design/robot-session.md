@@ -2,7 +2,7 @@
 title: "Robot Session Design"
 type: design
 status: draft
-version: 0.3.0
+version: 0.3.1
 component: "robot-session"
 date: 2026-11-28
 ---
@@ -12,7 +12,7 @@ date: 2026-11-28
 | Title     | Robot Session Design |
 | Type      | design               |
 | Status    | draft                |
-| Version   | 0.3.0                |
+| Version   | 0.3.1                |
 | Component | robot-session        |
 | Date      | 2026-11-28           |
 
@@ -88,17 +88,17 @@ session sends the latest setpoints every 50 ms (20 Hz). This keeps ten writes in
 
 When the operator lets go, the session ramps both setpoints to zero at the robot's own decay rate,
 0.5 m/s² and 1.6 rad/s², still at 20 Hz, and then sends nothing. An instant zero would demand a violent
-pitch correction, which is why the robot itself decays its setpoints the same way after its command
+pitch correction. For the same reason, the robot decays its setpoints this way after its command
 timeout. From full speed the ramp takes 2 s. A new touch during the ramp starts driving again from the
-current setpoints. A setpoint outside the robot's range is refused by the codec and not sent.
+new setpoints at once. A setpoint outside the robot's range is refused by the codec and not sent.
 
 Driving stops at once, with no stop setpoint, when:
 
-- the link leaves *ready*: the robot zeroes its own setpoints on link loss;
+- the link leaves *ready*, or its notifications end: the robot zeroes its own setpoints on link loss;
 - the app leaves the foreground: the robot's command timeout then decays the setpoints to zero,
   as gently as the ramp.
 
-Driving does not start again by itself. The operator must touch the controls again.
+Driving does not start again by itself. The operator must let go and touch the controls again.
 
 ### Part E — Background
 
@@ -261,7 +261,7 @@ graph LR
 | 1 | Drive rate                         | 10 Hz; 20 Hz                                                | decided in the roadmap: 20 Hz            |
 | 2 | Mode outcome                       | Read after write; wait for the mode notification            | proposed: read after write               |
 | 3 | Stop setpoint on background        | Send one stop; send nothing and rely on the robot's timeout | proposed: send nothing                   |
-| 7 | Release                            | One stop setpoint; ramp at the robot's decay rate           | proposed: ramp (changes roadmap 4.4)     |
 | 4 | Restart driving after interruption | Resume while touched; require a new touch                   | proposed: require a new touch            |
 | 5 | Tuning changes while armed         | Block in the app; send and report the robot's refusal       | proposed: send and report                |
 | 6 | Background delay                   | 60 s; other                                                 | decided in the link manager design: 60 s |
+| 7 | Release                            | One stop setpoint; ramp at the robot's decay rate           | proposed: ramp (changes roadmap 4.4)     |
