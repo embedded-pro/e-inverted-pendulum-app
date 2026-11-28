@@ -9,8 +9,10 @@ sealed interface LinkFailure {
         val error: TransportError,
     ) : LinkFailure
 
+    /** [identity] is what the robot published, for naming the update that is needed. */
     data class Incompatible(
         val reason: Compatibility.Incompatible,
+        val identity: DeviceInformation?,
     ) : LinkFailure
 
     data object PairingFailed : LinkFailure

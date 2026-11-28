@@ -1,12 +1,11 @@
 package io.github.embeddedpro.pendulum.link
 
 import io.github.embeddedpro.pendulum.protocol.Compatibility
-import io.github.embeddedpro.pendulum.protocol.DeviceInformation
-import io.github.embeddedpro.pendulum.protocol.DeviceInformationService
 import io.github.embeddedpro.pendulum.protocol.RobotService
 import io.github.embeddedpro.pendulum.protocol.VersionCheck
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +22,10 @@ private const val DEFAULT_MTU = 23
 private val RECONNECT_DELAYS_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L)
 private const val LONGEST_RECONNECT_DELAY_MS = 10_000L
 
-/** Owns the link to one robot; see the link manager design. All work runs in [scope]. */
+/**
+ * Owns the link to one robot; see the link manager design.
+ * [scope] must run on one thread: every public call and all link work are confined to it.
+ */
 class LinkManager(
     private val transport: Transport,
     private val versionCheck: VersionCheck,
@@ -45,47 +47,62 @@ class LinkManager(
     private var connection: Connection? = null
 
     val state: StateFlow<LinkState> = mutableState.asStateFlow()
+
+    /** Robots found by the last scan, one entry per address with its latest signal. */
     val scanResults: StateFlow<List<Advertisement>> = mutableScanResults.asStateFlow()
 
     init {
         scope.launch { transport.availability.collect(::onAvailability) }
     }
 
+    /** Starts a scan. Only from [LinkState.Idle]; otherwise ignored. */
     fun scan() {
-        if (mutableState.value !is LinkState.Idle) return
-        mutableScanResults.value = emptyList()
-        mutableState.value = LinkState.Scanning
-        work = scope.launch { transport.scan(RobotService.service).collect(::addAdvertisement) }
+        scope.launch {
+            if (mutableState.value !is LinkState.Idle) return@launch
+            replaceWork {
+                mutableScanResults.value = emptyList()
+                mutableState.value = LinkState.Scanning
+                transport.scan(RobotService.service).collect(::addAdvertisement)
+            }
+        }
     }
 
+    /** Ends a scan and returns to [LinkState.Idle]. Only from [LinkState.Scanning]. */
     fun stopScan() {
-        if (mutableState.value != LinkState.Scanning) return
-        work?.cancel()
-        mutableState.value = LinkState.Idle()
+        scope.launch {
+            if (mutableState.value == LinkState.Scanning) replaceWork { mutableState.value = LinkState.Idle() }
+        }
     }
 
+    /** Ends any current link or scan, then links to [address]. Ignored while [LinkState.Unavailable]. */
     fun connect(address: String) {
-        if (mutableState.value is LinkState.Unavailable) return
-        endLink()
-        work = scope.launch { runLink(address) }
+        scope.launch {
+            if (mutableState.value !is LinkState.Unavailable) replaceWork { runLink(address) }
+        }
     }
 
+    /** Ends any link, scan or reconnection. Ends in [LinkState.Idle] unless the radio is unavailable. */
     fun disconnect() {
-        endLink()
-        mutableState.value = LinkState.Idle()
+        scope.launch {
+            if (mutableState.value !is LinkState.Unavailable) replaceWork { mutableState.value = LinkState.Idle() }
+        }
     }
 
-    private fun endLink() {
-        work?.cancel()
+    private fun replaceWork(next: suspend () -> Unit) {
+        val previous = work
         val ending = connection
         connection = null
-        ending?.let { scope.launch { it.disconnect() } }
+        work =
+            scope.launch {
+                previous?.cancelAndJoin()
+                ending?.disconnect()
+                next()
+            }
     }
 
     private fun onAvailability(availability: RadioAvailability) {
         if (availability != RadioAvailability.AVAILABLE) {
-            endLink()
-            mutableState.value = LinkState.Unavailable(availability)
+            replaceWork { mutableState.value = LinkState.Unavailable(availability) }
         } else if (mutableState.value is LinkState.Unavailable) {
             mutableState.value = LinkState.Idle()
         }
@@ -129,7 +146,9 @@ class LinkManager(
                 is TransportResult.Success -> opened.value
             }
         connection = link
-        return checkAndPair(address, link).also { if (it is Outcome.Failed) endLink() }
+        val outcome = checkAndPair(address, link)
+        if (outcome is Outcome.Failed) release(link)
+        return outcome
     }
 
     private suspend fun checkAndPair(
@@ -138,17 +157,31 @@ class LinkManager(
     ): Outcome {
         mutableState.value = LinkState.Checking(address)
         val identity =
-            when (val read = readIdentity(link)) {
+            when (val read = link.readDeviceInformation()) {
                 is TransportResult.Failure -> return Outcome.Failed(LinkFailure.ConnectFailed(read.error))
                 is TransportResult.Success -> read.value
             }
-        val compatibility = versionCheck.check(identity)
-        if (compatibility is Compatibility.Incompatible) return Outcome.Failed(LinkFailure.Incompatible(compatibility))
-        val known = identity ?: return Outcome.Failed(LinkFailure.Incompatible(Compatibility.MissingService))
+        val known =
+            when (val compatibility = versionCheck.check(identity)) {
+                is Compatibility.Incompatible -> return Outcome.Failed(
+                    LinkFailure.Incompatible(compatibility, identity),
+                )
+                is Compatibility.Compatible ->
+                    identity ?: return Outcome.Failed(LinkFailure.Incompatible(Compatibility.MissingService, null))
+            }
         mutableState.value = LinkState.Pairing(address, known)
         if (!pair(link)) return Outcome.Failed(LinkFailure.PairingFailed)
         mutableState.value = LinkState.Negotiating(address, known)
-        val mtu = link.requestMtu(LARGEST_MTU).valueOrNull() ?: DEFAULT_MTU
+        val mtu =
+            when (val agreed = link.requestMtu(LARGEST_MTU)) {
+                is TransportResult.Success -> agreed.value
+                is TransportResult.Failure ->
+                    if (agreed.error == TransportError.DISCONNECTED) {
+                        return Outcome.Failed(LinkFailure.ConnectFailed(agreed.error))
+                    } else {
+                        DEFAULT_MTU
+                    }
+            }
         mutableState.value = LinkState.Ready(address, known, mtu)
         return Outcome.Established(link)
     }
@@ -164,27 +197,14 @@ class LinkManager(
             }
         } ?: false
 
-    private suspend fun readIdentity(link: Connection): TransportResult<DeviceInformation?> {
-        val texts =
-            listOf(
-                DeviceInformationService.softwareRevision,
-                DeviceInformationService.firmwareRevision,
-                DeviceInformationService.manufacturerName,
-                DeviceInformationService.modelNumber,
-            ).map { uuid ->
-                when (val read = link.read(CharacteristicId(DeviceInformationService.service, uuid))) {
-                    is TransportResult.Success -> read.value.decodeToString()
-                    is TransportResult.Failure -> if (read.error == TransportError.NOT_FOUND) null else return read
-                }
-            }
-        if (texts.all { it == null }) return TransportResult.Success(null)
-        val (software, firmware, manufacturer, model) = texts
-        return TransportResult.Success(DeviceInformation(software, firmware, manufacturer, model))
-    }
-
     private suspend fun holdUntilLost(link: Connection) {
         link.isConnected.first { !it }
-        connection = null
+        release(link)
+    }
+
+    private suspend fun release(link: Connection) {
+        if (connection === link) connection = null
+        link.disconnect()
     }
 
     private fun finish(failure: LinkFailure) {

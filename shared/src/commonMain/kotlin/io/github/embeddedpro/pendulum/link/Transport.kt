@@ -60,7 +60,10 @@ interface Transport {
     /** Advertisements of devices that advertise [service], until the collector stops. */
     fun scan(service: String): Flow<Advertisement>
 
-    /** Connects and discovers the services; a successful connect is ready for reads and writes. */
+    /**
+     * Connects and discovers the services; a successful connect is ready for reads and writes.
+     * When the caller cancels a connect in flight, the implementation releases the platform connection.
+     */
     suspend fun connect(address: String): TransportResult<Connection>
 }
 

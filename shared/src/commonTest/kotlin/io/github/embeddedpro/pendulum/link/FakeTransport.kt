@@ -51,6 +51,11 @@ class FakeConnection(
         private set
     var encryptions = 0
         private set
+    var disconnects = 0
+        private set
+
+    /** When set, encrypt stays in flight until the test completes it. */
+    var encryptGate: CompletableDeferred<Unit>? = null
 
     /** When set, a write without response stays in flight until the test completes it. */
     var unacknowledgedWriteGate: CompletableDeferred<Unit>? = null
@@ -114,6 +119,7 @@ class FakeConnection(
 
     override suspend fun encrypt(): TransportResult<Unit> {
         encryptions++
+        encryptGate?.await()
         return attempt(Operation.ENCRYPT) { TransportResult.Success(Unit) }
     }
 
@@ -126,7 +132,10 @@ class FakeConnection(
     override suspend fun requestMtu(bytes: Int): TransportResult<Int> =
         attempt(Operation.REQUEST_MTU) { TransportResult.Success(minOf(bytes, mtuLimit)) }
 
-    override suspend fun disconnect() = drop()
+    override suspend fun disconnect() {
+        disconnects++
+        drop()
+    }
 
     private fun valuesUntilLinkLoss(id: CharacteristicId): Flow<ByteArray> =
         events.transformWhile { event ->
