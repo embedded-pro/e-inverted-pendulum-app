@@ -2,7 +2,7 @@
 title: "Link Manager Design"
 type: design
 status: draft
-version: 0.2.0
+version: 0.3.0
 component: "link-manager"
 date: 2026-11-28
 ---
@@ -12,7 +12,7 @@ date: 2026-11-28
 | Title     | Link Manager Design |
 | Type      | design              |
 | Status    | draft               |
-| Version   | 0.2.0               |
+| Version   | 0.3.0               |
 | Component | link-manager        |
 | Date      | 2026-11-28          |
 
@@ -93,6 +93,8 @@ does not decode, merge or drop notifications.
 Writes on the motion characteristic are *write without response*. At most one is waiting at a time.
 A newer motion value replaces a waiting older one, so a slow link never builds a queue of stale
 setpoints. Every other write waits for the robot's acknowledgement and reports success or failure.
+A motion value sent before *ready*, or still waiting when the link is lost, is dropped. It is never
+sent on the next link, because the operator's input has moved on.
 
 ### Part F — Link loss and reconnection
 
