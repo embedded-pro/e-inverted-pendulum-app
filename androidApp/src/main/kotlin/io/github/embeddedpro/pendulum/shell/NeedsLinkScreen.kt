@@ -1,0 +1,33 @@
+package io.github.embeddedpro.pendulum.shell
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.stringResource
+import io.github.embeddedpro.pendulum.R
+
+/** A screen that needs a ready link: without one it says why and offers to open connect. */
+@Composable
+fun NeedsLinkScreen(
+    destination: Destination,
+    ready: Boolean,
+    onOpenConnect: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(dimensionResource(R.dimen.gutter)),
+        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.gap)),
+    ) {
+        Text(stringResource(destination.label), style = MaterialTheme.typography.headlineSmall)
+        if (!ready) {
+            Text(stringResource(R.string.needs_link))
+            Button(onClick = onOpenConnect) { Text(stringResource(R.string.open_connect)) }
+        }
+    }
+}
