@@ -14,55 +14,60 @@ enum class TuningStatus(
     MTU_TOO_SMALL(3),
 }
 
-/** Request written to the tuning characteristic. The robot answers each with a [TuningReply]. */
-sealed interface TuningRequest {
-    val operation: Int
-    val index: Int
+internal enum class TuningOperation(
+    override val code: Int,
+) : WireCode {
+    DESCRIBE_STRATEGY(1),
+    SELECT_STRATEGY(2),
+    DESCRIBE_PARAMETER(3),
+    WRITE_PARAMETER(4),
+}
 
-    fun encode(): CodecResult<ByteArray> =
+/** Permitted values of a parameter, from its description. */
+data class ParameterRange(
+    val minimum: Float,
+    val maximum: Float,
+)
+
+/** Request written to the tuning characteristic. The robot answers each with a [TuningReply]. */
+sealed class TuningRequest(
+    internal val operation: TuningOperation,
+) {
+    abstract val index: Int
+
+    open fun encode(): CodecResult<ByteArray> =
         if (index !in 0..MAX_INDEX) {
             CodecResult.Failure(CodecError.OUT_OF_RANGE)
         } else {
-            CodecResult.Success(ByteWriter(HEADER_SIZE).uint8(operation).uint8(index).toByteArray())
+            CodecResult.Success(ByteWriter(HEADER_SIZE).uint8(operation.code).uint8(index).toByteArray())
         }
 
     data class DescribeStrategy(
         override val index: Int,
-    ) : TuningRequest {
-        override val operation: Int get() = 1
-    }
+    ) : TuningRequest(TuningOperation.DESCRIBE_STRATEGY)
 
     data class SelectStrategy(
         override val index: Int,
-    ) : TuningRequest {
-        override val operation: Int get() = 2
-    }
+    ) : TuningRequest(TuningOperation.SELECT_STRATEGY)
 
     data class DescribeParameter(
         override val index: Int,
-    ) : TuningRequest {
-        override val operation: Int get() = 3
-    }
+    ) : TuningRequest(TuningOperation.DESCRIBE_PARAMETER)
 
-    /** Writes [value]; [minimum] and [maximum] come from the parameter description. */
+    /** Writes [value]; [range] comes from the parameter description. */
     data class WriteParameter(
         override val index: Int,
         val value: Float,
-        val minimum: Float,
-        val maximum: Float,
-    ) : TuningRequest {
-        override val operation: Int get() = 4
-
+        val range: ParameterRange,
+    ) : TuningRequest(TuningOperation.WRITE_PARAMETER) {
         override fun encode(): CodecResult<ByteArray> {
             if (!value.isFinite()) return CodecResult.Failure(CodecError.NOT_A_NUMBER)
-            if (index !in 0..MAX_INDEX ||
-                value !in minimum..maximum
-            ) {
+            if (index !in 0..MAX_INDEX || value !in range.minimum..range.maximum) {
                 return CodecResult.Failure(CodecError.OUT_OF_RANGE)
             }
             return CodecResult.Success(
                 ByteWriter(WRITE_SIZE)
-                    .uint8(operation)
+                    .uint8(operation.code)
                     .uint8(index)
                     .float32(value)
                     .toByteArray(),
@@ -84,8 +89,7 @@ sealed interface TuningBody {
     data class Parameter(
         val count: Int,
         val value: Float,
-        val minimum: Float,
-        val maximum: Float,
+        val range: ParameterRange,
         val name: String,
     ) : TuningBody
 
@@ -109,7 +113,7 @@ data class TuningReply(
             val operation = reader.uint8() ?: return tooShort()
             val index = reader.uint8() ?: return tooShort()
             val status = codedOf<TuningStatus>(reader.uint8() ?: return tooShort())
-            if (operation != request.operation || index != request.index) {
+            if (operation != request.operation.code || index != request.index) {
                 return CodecResult.Failure(CodecError.MISMATCHED_REPLY)
             }
             if (status !is Coded.Known) return CodecResult.Success(TuningReply(status, TuningBody.None))
@@ -128,14 +132,15 @@ data class TuningReply(
             reader: ByteReader,
         ): CodecResult<TuningBody> =
             when {
-                request is TuningRequest.WriteParameter &&
-                    status != TuningStatus.INVALID_REQUEST &&
-                    status != TuningStatus.MTU_TOO_SMALL -> readStoredValue(reader)
+                request is TuningRequest.WriteParameter && carriesStoredValue(status) -> readStoredValue(reader)
                 status != TuningStatus.ACCEPTED -> CodecResult.Success(TuningBody.None)
                 request is TuningRequest.DescribeStrategy -> readStrategy(reader)
                 request is TuningRequest.DescribeParameter -> readParameter(reader)
                 else -> CodecResult.Success(TuningBody.None)
             }
+
+        private fun carriesStoredValue(status: TuningStatus): Boolean =
+            status == TuningStatus.ACCEPTED || status == TuningStatus.REFUSED
 
         private fun readStoredValue(reader: ByteReader): CodecResult<TuningBody> =
             CodecResult.Success(TuningBody.StoredValue(reader.float32() ?: return tooShort()))
@@ -151,7 +156,9 @@ data class TuningReply(
             val value = reader.float32() ?: return tooShort()
             val minimum = reader.float32() ?: return tooShort()
             val maximum = reader.float32() ?: return tooShort()
-            return reader.name().then { CodecResult.Success(TuningBody.Parameter(count, value, minimum, maximum, it)) }
+            return reader.name().then {
+                CodecResult.Success(TuningBody.Parameter(count, value, ParameterRange(minimum, maximum), it))
+            }
         }
     }
 }

@@ -5,10 +5,11 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 
 class TuningTest {
+    private val pitchKpRange = ParameterRange(minimum = 0.0f, maximum = 50.0f)
     private val describeStrategy = TuningRequest.DescribeStrategy(index = 0)
     private val selectStrategy = TuningRequest.SelectStrategy(index = 1)
     private val describeParameter = TuningRequest.DescribeParameter(index = 0)
-    private val writeParameter = TuningRequest.WriteParameter(index = 2, value = 2.0f, minimum = 0.0f, maximum = 50.0f)
+    private val writeParameter = TuningRequest.WriteParameter(index = 2, value = 2.0f, range = pitchKpRange)
 
     @Test
     fun encodesDescribeStrategy() {
@@ -32,16 +33,35 @@ class TuningTest {
 
     @Test
     fun refusesWriteOutsideDescriptorRange() {
-        val request = TuningRequest.WriteParameter(index = 2, value = 50.5f, minimum = 0.0f, maximum = 50.0f)
+        val request = TuningRequest.WriteParameter(index = 2, value = 50.5f, range = pitchKpRange)
 
         assertEquals(CodecResult.Failure(CodecError.OUT_OF_RANGE), request.encode())
     }
 
     @Test
     fun refusesWriteOfNotANumber() {
-        val request = TuningRequest.WriteParameter(index = 2, value = Float.NaN, minimum = 0.0f, maximum = 50.0f)
+        val request = TuningRequest.WriteParameter(index = 2, value = Float.NaN, range = pitchKpRange)
 
         assertEquals(CodecResult.Failure(CodecError.NOT_A_NUMBER), request.encode())
+    }
+
+    @Test
+    fun refusesWriteBelowDescriptorRange() {
+        val request = TuningRequest.WriteParameter(index = 2, value = -0.1f, range = pitchKpRange)
+
+        assertEquals(CodecResult.Failure(CodecError.OUT_OF_RANGE), request.encode())
+    }
+
+    @Test
+    fun refusesWriteOfInfinity() {
+        val request = TuningRequest.WriteParameter(index = 2, value = Float.NEGATIVE_INFINITY, range = pitchKpRange)
+
+        assertEquals(CodecResult.Failure(CodecError.NOT_A_NUMBER), request.encode())
+    }
+
+    @Test
+    fun refusesNegativeIndex() {
+        assertEquals(CodecResult.Failure(CodecError.OUT_OF_RANGE), TuningRequest.DescribeParameter(index = -1).encode())
     }
 
     @Test
@@ -66,7 +86,7 @@ class TuningTest {
                 "pitch.kp".encodeToByteArray()
 
         assertEquals(
-            accepted(TuningBody.Parameter(count = 9, value = 2.0f, minimum = 0.0f, maximum = 50.0f, name = "pitch.kp")),
+            accepted(TuningBody.Parameter(count = 9, value = 2.0f, range = pitchKpRange, name = "pitch.kp")),
             TuningReply.decode(describeParameter, frame),
         )
     }
@@ -150,6 +170,14 @@ class TuningTest {
         assertEquals(
             CodecResult.Failure(CodecError.TOO_SHORT),
             TuningReply.decode(describeStrategy, bytes(1, 0, 0, 2, 1, 12, 0x43)),
+        )
+    }
+
+    @Test
+    fun reportsShortStoredValue() {
+        assertEquals(
+            CodecResult.Failure(CodecError.TOO_SHORT),
+            TuningReply.decode(writeParameter, bytes(4, 2, 0, 0x00, 0x00, 0x00)),
         )
     }
 
