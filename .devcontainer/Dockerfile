@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/devcontainers/java:3.1.9-21-jdk-trixie@sha256:aa70e70dc9256a9e7e5504b915e9e37fe3edddaab33d6e290730f6c00c22e641
+FROM mcr.microsoft.com/devcontainers/java:3-25-jdk-trixie@sha256:c422a8ff26dfdc23d05cabe5ffd8bb076f34efd4bb08ce71a4db17bd69f21f17
 
 ARG CMDLINE_TOOLS_VERSION=13114758
 ARG CMDLINE_TOOLS_SHA256=7ec965280a073311c339e571cd5de778b9975026cfcbe79f2b1cdcb1e15317ee
