@@ -2,11 +2,13 @@ package io.github.embeddedpro.pendulum.session
 
 import io.github.embeddedpro.pendulum.link.CharacteristicId
 import io.github.embeddedpro.pendulum.link.LinkState
+import io.github.embeddedpro.pendulum.link.TransportError
 import io.github.embeddedpro.pendulum.protocol.Coded
 import io.github.embeddedpro.pendulum.protocol.FaultCause
 import io.github.embeddedpro.pendulum.protocol.ProtocolFeature
 import io.github.embeddedpro.pendulum.protocol.RobotMode
 import io.github.embeddedpro.pendulum.protocol.RobotService
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -67,7 +69,7 @@ class SessionStateTest {
         }
 
     @Test
-    fun readyReadsTheModeOnce() =
+    fun readyShowsTheModeItReads() =
         runTest {
             link.values[mode] = ByteArray(armedFrame.size) { armedFrame[it].toByte() }
 
@@ -197,5 +199,126 @@ class SessionStateTest {
             readySession(mtu = 23)
 
             assertFalse(telemetry in link.subscriptions)
+        }
+
+    @Test
+    fun readyReadsTheModeExactlyOnce() =
+        runTest {
+            readySession()
+
+            assertEquals(1, link.log.count { it == "read" })
+        }
+
+    @Test
+    fun modeIsSubscribedBeforeItIsRead() =
+        runTest {
+            readySession(mtu = 23)
+
+            assertEquals(listOf("subscribe", "read"), link.log)
+        }
+
+    @Test
+    fun lateReadDoesNotHideANewerNotification() =
+        runTest {
+            link.values[mode] = ByteArray(armedFrame.size) { armedFrame[it].toByte() }
+            val gate = CompletableDeferred<Unit>()
+            link.readGate = gate
+            val session = readySession()
+
+            link.notify(mode, 4, 1, 1, 1)
+            runCurrent()
+            gate.complete(Unit)
+            runCurrent()
+
+            assertEquals(
+                Coded.Known(RobotMode.FAULT),
+                session.state.value.mode
+                    ?.mode,
+            )
+        }
+
+    @Test
+    fun failedModeReadLeavesTheModeUnknown() =
+        runTest {
+            link.readFailure = TransportError.TIMEOUT
+
+            assertNull(readySession().state.value.mode)
+        }
+
+    @Test
+    fun failedTelemetrySubscriptionMakesTelemetryUnusable() =
+        runTest {
+            link.failingSubscriptions += telemetry
+
+            assertFalse(ProtocolFeature.TELEMETRY in readySession().state.value.features)
+        }
+
+    @Test
+    fun failedModeSubscriptionMakesModeUnusable() =
+        runTest {
+            link.failingSubscriptions += mode
+
+            assertFalse(ProtocolFeature.MODE in readySession().state.value.features)
+        }
+
+    @Test
+    fun malformedModeFrameIsCounted() =
+        runTest {
+            val session = readySession()
+
+            link.notify(mode, 3, 0)
+            runCurrent()
+
+            assertEquals(1, session.state.value.droppedFrames)
+        }
+
+    @Test
+    fun droppedFramesCountAcrossLinks() =
+        runTest {
+            val session = readySession()
+            link.notify(telemetry, 1, 2, 3)
+            runCurrent()
+
+            link.state.value = LinkState.Reconnecting("00:80:E1:26:4A:1C", attempt = 1)
+            runCurrent()
+            link.ready()
+            runCurrent()
+
+            assertEquals(1, session.state.value.droppedFrames)
+        }
+
+    @Test
+    fun mtuOf28HasNoTelemetry() =
+        runTest {
+            assertFalse(ProtocolFeature.TELEMETRY in readySession(mtu = 28).state.value.features)
+        }
+
+    @Test
+    fun mtuOf32HasNoCalibration() =
+        runTest {
+            assertFalse(ProtocolFeature.CALIBRATION in readySession(mtu = 32).state.value.features)
+        }
+
+    @Test
+    fun mtuOf33HasCalibrationButNoTuning() =
+        runTest {
+            val features = readySession(mtu = 33).state.value.features
+
+            assertEquals(
+                true to false,
+                (ProtocolFeature.CALIBRATION in features) to (ProtocolFeature.TUNING in features),
+            )
+        }
+
+    @Test
+    fun mtuOf35HasNoTuning() =
+        runTest {
+            assertFalse(ProtocolFeature.TUNING in readySession(mtu = 35).state.value.features)
+        }
+
+    @Test
+    fun mtuOf36HasTuning() =
+        runTest {
+            assertEquals(true, ProtocolFeature.TUNING in readySession(mtu = 36).state.value.features)
         }
 }

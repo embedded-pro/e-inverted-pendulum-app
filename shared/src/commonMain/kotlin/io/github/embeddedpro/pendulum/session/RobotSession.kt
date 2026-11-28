@@ -10,7 +10,9 @@ import io.github.embeddedpro.pendulum.protocol.ProtocolFeature
 import io.github.embeddedpro.pendulum.protocol.RobotService
 import io.github.embeddedpro.pendulum.protocol.TelemetrySample
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,6 +29,7 @@ class RobotSession(
     scope: CoroutineScope,
 ) {
     private val mutableState = MutableStateFlow(SessionState(link = link.state.value))
+    private var modeNotifications = 0
 
     val state: StateFlow<SessionState> = mutableState.asStateFlow()
 
@@ -45,36 +48,51 @@ class RobotSession(
         }
         if (linkState !is LinkState.Ready) return
         coroutineScope {
-            launch { observe(MODE, ModeState::decode) { mode -> mutableState.update { it.copy(mode = mode) } } }
-            if (ProtocolFeature.TELEMETRY in features) {
-                launch {
-                    observe(
-                        TELEMETRY,
-                        TelemetrySample::decode,
-                    ) { sample -> mutableState.update { it.copy(telemetry = sample) } }
-                }
-            }
-            readModeOnce()
+            if (ProtocolFeature.TELEMETRY in features) launch { followTelemetry() }
+            if (ProtocolFeature.MODE in features) followMode()
         }
     }
 
-    private suspend fun readModeOnce() {
-        val frame = link.read(MODE).valueOrNull() ?: return
-        accept(ModeState.decode(frame)) { mode -> mutableState.update { it.copy(mode = mode) } }
+    private suspend fun followMode() {
+        val frames = subscribeOrDisable(MODE, ProtocolFeature.MODE) ?: return
+        coroutineScope {
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                frames.collect { frame ->
+                    modeNotifications++
+                    accept(ModeState.decode(frame), ::showMode)
+                }
+            }
+            readModeUnlessNotified()
+        }
     }
 
-    private suspend fun <T> observe(
-        id: CharacteristicId,
-        decode: (ByteArray) -> CodecResult<T>,
-        onValue: (T) -> Unit,
-    ) {
-        val frames =
-            when (val subscribed = link.subscribe(id)) {
-                is TransportResult.Failure -> return
-                is TransportResult.Success -> subscribed.value
-            }
-        frames.collect { frame -> accept(decode(frame), onValue) }
+    private suspend fun readModeUnlessNotified() {
+        val notifiedBefore = modeNotifications
+        val frame = link.read(MODE).valueOrNull() ?: return
+        if (modeNotifications == notifiedBefore) accept(ModeState.decode(frame), ::showMode)
     }
+
+    private suspend fun followTelemetry() {
+        val frames = subscribeOrDisable(TELEMETRY, ProtocolFeature.TELEMETRY) ?: return
+        frames.collect { frame -> accept(TelemetrySample.decode(frame), ::showTelemetry) }
+    }
+
+    /** Notifications on [id], or null after removing [feature] from the usable set when the subscription fails. */
+    private suspend fun subscribeOrDisable(
+        id: CharacteristicId,
+        feature: ProtocolFeature,
+    ): Flow<ByteArray>? =
+        when (val subscribed = link.subscribe(id)) {
+            is TransportResult.Success -> subscribed.value
+            is TransportResult.Failure -> {
+                mutableState.update { it.copy(features = it.features - feature) }
+                null
+            }
+        }
+
+    private fun showMode(mode: ModeState) = mutableState.update { it.copy(mode = mode) }
+
+    private fun showTelemetry(sample: TelemetrySample) = mutableState.update { it.copy(telemetry = sample) }
 
     private fun <T> accept(
         decoded: CodecResult<T>,

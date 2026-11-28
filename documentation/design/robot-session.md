@@ -2,7 +2,7 @@
 title: "Robot Session Design"
 type: design
 status: draft
-version: 0.1.0
+version: 0.2.0
 component: "robot-session"
 date: 2026-11-28
 ---
@@ -12,7 +12,7 @@ date: 2026-11-28
 | Title     | Robot Session Design |
 | Type      | design               |
 | Status    | draft                |
-| Version   | 0.1.0                |
+| Version   | 0.2.0                |
 | Component | robot-session        |
 | Date      | 2026-11-28           |
 
@@ -48,6 +48,11 @@ keeps its last value until a newer one arrives. After link loss the robot fields
 interface never shows a stale mode as current.
 
 A malformed mode or telemetry frame is dropped and counted. It does not clear the last good value.
+The count runs for the whole session, across links, so a robot that keeps sending bad frames shows.
+
+The mode notifies only when it changes. The session therefore subscribes first and reads the mode
+once after that. The read applies only if no notification arrived while it was pending, so an older
+read never hides a newer mode.
 
 ### Part B — Feature availability
 
@@ -62,7 +67,8 @@ largest value ([link manager](link-manager.md), Part D):
 | Tuning       | 36                    |
 
 The session refuses a request for an unusable feature before it reaches the link, and the state says
-which features are usable, so the user interface can disable the matching controls.
+which features are usable, so the user interface can disable the matching controls. A feature whose
+subscription fails is removed from the usable set for the rest of the link.
 
 ### Part C — Mode commands
 
