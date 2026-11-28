@@ -19,6 +19,9 @@ enum class CodecError {
 
     /** A value to encode is not a finite number. */
     NOT_A_NUMBER,
+
+    /** A value outside a closed set, such as a signed axis or a wheel sign. */
+    BAD_VALUE,
 }
 
 /** Outcome of an encode or decode: a value, or one [CodecError]. */
@@ -45,3 +48,9 @@ internal inline fun <T, R> CodecResult<T>.then(next: (T) -> CodecResult<R>): Cod
     }
 
 internal fun tooShort(): CodecResult<Nothing> = CodecResult.Failure(CodecError.TOO_SHORT)
+
+internal inline fun <T> CodecResult<T>.getOr(onFailure: (CodecResult.Failure) -> Nothing): T =
+    when (this) {
+        is CodecResult.Success -> value
+        is CodecResult.Failure -> onFailure(this)
+    }

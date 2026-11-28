@@ -12,6 +12,8 @@ internal class ByteWriter(
 
     fun uint8(value: Int): ByteWriter = put(value.toByte())
 
+    fun int8(value: Int): ByteWriter = put(value.toByte())
+
     fun float32(value: Float): ByteWriter {
         val bits = value.toRawBits()
         repeat(FLOAT_SIZE) { put((bits ushr (it * BITS_PER_BYTE)).toByte()) }
@@ -34,6 +36,8 @@ internal class ByteReader(
     val isExhausted: Boolean get() = position == bytes.size
 
     fun uint8(): Int? = take(1)?.let { bytes[it].toInt() and BYTE_MASK }
+
+    fun int8(): Int? = take(1)?.let { bytes[it].toInt() }
 
     fun float32(): Float? =
         take(FLOAT_SIZE)?.let { start ->
@@ -60,4 +64,10 @@ internal fun ByteReader.name(): CodecResult<String> {
     } catch (_: CharacterCodingException) {
         CodecResult.Failure(CodecError.BAD_TEXT)
     }
+}
+
+internal inline fun <reified E> ByteReader.member(): CodecResult<E> where E : Enum<E>, E : WireCode {
+    val raw = int8() ?: return tooShort()
+    return enumValues<E>().firstOrNull { it.code == raw }?.let { CodecResult.Success(it) }
+        ?: CodecResult.Failure(CodecError.BAD_VALUE)
 }

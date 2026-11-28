@@ -2,7 +2,7 @@
 title: "Protocol Codec Design"
 type: design
 status: draft
-version: 0.1.0
+version: 0.2.0
 component: "protocol-codec"
 date: 2026-11-28
 ---
@@ -12,7 +12,7 @@ date: 2026-11-28
 | Title     | Protocol Codec Design |
 | Type      | design                |
 | Status    | draft                 |
-| Version   | 0.1.0                 |
+| Version   | 0.2.0                 |
 | Component | protocol-codec        |
 | Date      | 2026-11-28            |
 
@@ -59,6 +59,7 @@ Every decode gives either a value or one error. An error is one of:
 | Bad text         | A name is not valid UTF-8                                     |
 | Out of range     | A value to encode is outside the range the robot accepts      |
 | Not a number     | A value to encode is not a finite number                      |
+| Bad value        | A value outside a closed set: a signed axis or a wheel sign   |
 
 The codec never throws for bad input from the robot. A link can deliver a truncated or stale frame
 at any time; that must cost one dropped sample, not a crashed app.
@@ -75,6 +76,9 @@ see one value and the robot receive another.
 A newer firmware of the same major protocol version can add a mode, a fault cause or a status. The
 codec decodes a code it does not know as *unknown* and keeps the raw number. The user interface can
 then show "unknown fault (7)" instead of dropping the message.
+
+A signed axis and a wheel sign are not codes. Their sets are closed: three axes with two directions,
+and two signs. A value outside the set is corrupt, so the codec reports a bad value.
 
 Non-finite numbers in telemetry pass through unchanged. The robot reports an invalid estimate through
 its fault cause; the user interface shows a non-finite reading as a dash.
