@@ -3,6 +3,7 @@ ls:
   .kt: PascalCase
 ignore:
   - .claude
+  - .devcontainer
   - .git
   - .github
   - .gradle

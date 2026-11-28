@@ -1,10 +1,8 @@
 # e-inverted-pendulum-app — Agent Rules
 
-<!-- shared:begin 0.7.0 sha256:000f44de0ff3a5bd -->
-Canonical rules for Claude, Copilot and sub-agents. Sections marked *(shared)* come from embedded-pro/embedded-agent-kit:
-edit them there, not here. *(repo)* sections belong to this repository. *Exceptions* overrides a shared rule.
+Canonical rules for people, Claude, Copilot and sub-agents. *Exceptions* records an approved deviation.
 
-## Behaviour *(shared)*
+## Behaviour
 
 - **Be as terse as possible.** No preamble, summary or narration. Report file paths and pass/fail.
 - Everything you write — code, docs, agent files, PR text — uses the fewest words that stay unambiguous.
@@ -13,64 +11,97 @@ edit them there, not here. *(repo)* sections belong to this repository. *Excepti
 - Ambiguous request: ask. Clear request: act.
 - Do only what was asked. No unrelated refactors, no extra features.
 - Batch reads, don't re-read, prefer targeted edits.
-- Never change a shared section. Add a deviation to *Exceptions* only when the user approves it.
+- Add a deviation to *Exceptions* only when the user approves it.
 
-## Workflow *(shared)*
+## Workflow
 
 1. Multi-file or architectural change: update the design document first. Get approval before you write code.
 2. Read *Domain* and *Build*. Read each `.github/instructions/*.instructions.md` whose `applyTo` matches a file you change.
 3. Find the nearest existing pattern. Follow it.
 4. Per behaviour: write a failing test, write the minimum code that passes it, refactor with all tests green.
-5. Add each new file to its `CMakeLists.txt`.
+5. Register each new module in `settings.gradle.kts`. Add each new dependency to `gradle/libs.versions.toml`.
 6. Update the documentation for each behavioural change.
 7. Run the *Build* commands until build and tests pass. Never disable, skip or weaken a test to get green.
 8. Non-trivial change: run the `reviewer` agent, or ask the user to run it. Fix each CRITICAL and WARNING finding.
 9. Report changed files, build pass/fail, test pass/fail.
+10. Commit titles are Conventional Commits (`feat:`, `fix:`, `feat!:`, `chore:`). release-please reads them.
 
-## Memory *(shared)*
+## Domain
 
-Scope: production code. Tests and host tools may use the heap.
+- Operator app for the e-inverted-pendulum robot: drive, telemetry, tuning and calibration over BLE.
+- Kotlin Multiplatform. Android is the first target. An iOS app reuses `shared/` later.
+- Architecture: `documentation/architecture/system.md`.
+- Wire format: `documentation/design/ble-service.md` in embedded-pro/e-inverted-pendulum.
+  Link to it; never restate it. A protocol change starts in the firmware repository.
+- `shared/` — protocol codec and BLE link logic. `commonMain` holds no platform code.
+  Platform code goes in `androidMain` / `iosMain` behind an interface from `commonMain`.
+- `androidApp/` — Jetpack Compose UI and Android wiring only. No protocol logic.
+- Package root `io.github.embeddedpro.pendulum`. Application ID `io.github.embeddedpro.pendulum`:
+  never change it, Google Play binds the app to it.
+- Versions: `gradle/libs.versions.toml` only. `version` in `gradle.properties` belongs to release-please.
+- The app is not a safety function. Loss of the link never disarms the robot; the UI shows the loss.
 
-- Forbidden: `new`/`delete`/`malloc`/`free`, `make_unique`/`make_shared`,
-  `std::vector`/`string`/`deque`/`list`/`map`/`set`, recursion.
-- Use: `infra::BoundedVector<T>::WithMaxSize<N>`, `infra::BoundedString::WithStorage<N>`,
-  `infra::BoundedDeque`, `infra::BoundedList`/`IntrusiveList`, `std::array`, `std::optional`, `std::variant`.
+## Architecture & dependencies
 
-## Interfaces & errors *(shared)*
+- Dependencies point inward: UI → state holders → domain → protocol. Never the reverse.
+- Depend on interfaces at seams (BLE stack, clock, storage). The concrete type comes from the platform module.
+- Constructor injection. No service locator, no global mutable state, no `object` with state.
+- One responsibility per class. Split a class that needs "and" to describe it.
+- Compose: screens are stateless and take state plus event lambdas. A ViewModel owns the state.
+  State flows down as an immutable `StateFlow`; events flow up.
 
-- No virtual destructors: each adds a deleting destructor and thunks to flash.
-  Interface = pure virtual methods + `protected: ~I() = default;` (non-virtual).
-- Public `virtual ~Base() = default;` only on a base destroyed through a base pointer:
-  `delete`/`std::unique_ptr<Base>`, `infra::PolymorphicVariant<Base, ...>`, `infra::OptionalForPolymorphicObjects<Base, ...>`.
-  Put it on that base, not on every interface.
-- Not needed for `std::variant`, `std::optional<Concrete>`, `infra::SharedPtr`: they destroy the concrete type.
-- No exceptions. `std::optional`, `bool` or status enum; `really_assert` for preconditions. Never swallow an error.
-- Constructor injection; no global state.
+## Concurrency
 
-## Optimisation *(shared)*
+- Coroutines and `Flow` for asynchronous work. No callbacks in public APIs, no `Thread`, no `runBlocking` in production code.
+- Never block the main thread. BLE and I/O run on an injected `CoroutineDispatcher`.
+- Structured concurrency: every coroutine has an owner scope. No `GlobalScope`.
+- `StateFlow` / `SharedFlow` for state shared by many consumers; cold `Flow` for one consumer.
 
-- No `#pragma GCC optimize`, no `optimize` attribute: GCC won't inline across differing options.
-  The consumer sets flags per translation unit.
-- `OPTIMIZE_FOR_SPEED` only on hot functions defined in a header.
-- Hot paths: no heap, no virtual dispatch, no blocking.
+## Errors
 
-## Style *(shared)*
+- Expected failures are values: a sealed result type or a nullable return. Throw only for programming errors.
+- `require` / `check` for preconditions. Never swallow an exception. Always rethrow `CancellationException`.
+- No `!!`. No `lateinit` outside framework entry points.
+- Each robot response carries a status. Show a refused command; do not retry it.
 
-- `.clang-format` is authoritative. Allman, 4 spaces, `{}` init.
-- PascalCase types/methods; camelCase members and enum values; lowercase namespaces.
-  No `I` prefix; implementations end in `Impl`.
-- `#pragma once` only.
-- Fixed-width integers. `const`/`constexpr`-correct. Functions ≤ 30 lines (hard limit 50).
-- Comments: non-obvious *why* only, one line. No `TODO`/`FIXME`, commented-out code, or restating the code.
-  Fix or delete a comment the change makes stale.
+## Clean code & style
 
-## Testing *(shared)*
+- ktlint (`.editorconfig`, `ktlint_official`) is authoritative. `./gradlew ktlintFormat` fixes most findings.
+- Names reveal intent. PascalCase types, camelCase functions and properties, UPPER_SNAKE_CASE constants.
+  No `I` prefix; implementations end in `Impl` only when no better name exists.
+- Functions ≤ 30 lines (hard limit 50). One level of abstraction per function. ≤ 4 parameters; group more in a type.
+- `val` over `var`; read-only collections in public APIs; `data class` for values; `value class` for units.
+- Sealed types and exhaustive `when` for states and commands. No `else` branch on a sealed type.
+- No magic numbers: name each protocol constant once, in the codec.
+- Smallest visibility that works: `private`, then `internal`, then public.
+- Comments: non-obvious *why* only, one line. KDoc on the public API of `shared/`.
+  No `TODO`/`FIXME`, commented-out code, or restating the code. Fix or delete a comment the change makes stale.
+- No dead code, no unused parameters, no suppressed warning without a one-line reason.
 
-- `TEST_F` for fixtures, `TYPED_TEST` for types, plain `TEST()` for stateless checks.
-- `StrictMock` only. `EXPECT_NEAR` with explicit tolerance. Fixture in an anonymous namespace, macros outside.
-- Heap allowed in tests.
+## Testing
 
-## Documentation *(shared)*
+- `kotlin.test` in `commonTest` for shared logic; it runs on the JVM and on iOS.
+- One behaviour per test. The test name states the behaviour.
+- Arrange–act–assert. No loops or branches in a test.
+- Hand-written fakes over mocking frameworks. A fake lives next to the tests that use it.
+- `kotlinx-coroutines-test` (`runTest`, injected test dispatcher) for coroutines. No real-time waits.
+- Floating point: `assertEquals(expected, actual, absoluteTolerance)` with an explicit tolerance.
+- Each codec message has an encode test and a decode test against the bytes of the firmware wire format.
+
+## Android
+
+- Request a runtime permission at the point of use. Explain a denied permission in the UI.
+- Survive configuration change and process death: state that matters lives in the ViewModel or saved state.
+- Strings, colours and dimensions in resources. No hard-coded user-facing text.
+- Release builds use R8. Add a keep rule only with a one-line reason.
+- Never log secrets, keys or the full BLE address in a release build.
+
+## Security
+
+- No secrets in the repository. Signing keys and the Play service account come from CI secrets only.
+- Never add `.jks`, `.keystore` or service account files; `.gitignore` excludes them.
+
+## Documentation
 
 - Update docs before or with any behavioural change.
 - One fact, one place: link, never restate.
@@ -80,66 +111,25 @@ Scope: production code. Tests and host tools may use the heap.
   `verification_and_validation/` (test plans, test design, requirements).
 - A test strategy or test plan is never a design document.
 - Every document starts with front matter: `title`, `type`, `status`, `version`, `date`.
+  Start one from `documentation/templates/`.
 - A design document describes the component: responsibilities, behaviour, interfaces, states, limits.
-  It names no MCU, board, vendor peripheral, register, clock frequency, class, function or file.
-  Say "the target". Say "on the reference board" for a measured figure.
-- Only an architecture document names the deployment target.
+  It names no class, function or file.
+- Only an architecture document names the platform, framework or library.
 - A design document opens with `## Responsibilities`: one list of what the component does.
   No "not responsible for" list. Put boundaries in *Interfaces* (Required).
 - No "Open Questions" section. Open an issue and link it. Put a known limitation in *Constraints & Limitations*.
-- After a documentation change, build the rendered output if the repository has a build for it.
-  Check that each diagram renders and that no table column runs into the next.
-- Skill `doc-writer`, when installed: load it before you create or change a document.
 
-## Desktop tools *(shared)*
-
-Scope: host tools that people install and run, GUI or console.
-
-- Open the log file first in `main`, before the application object.
-  A GUI-subsystem build (`WIN32_EXECUTABLE`) has no stderr: the log file is its only output.
-- Write the log to a per-user writable folder (`AppLocalDataLocation`) and rotate it.
-  Capture the toolkit's messages (`qInstallMessageHandler`) from debug level.
-- Install a crash handler after the log. It writes a `FATAL` line on a crash signal, `std::terminate`
-  or an unhandled SEH exception, and a minidump on Windows. Qt tools use ui-cpp's `IssueLog` and `CrashReporter`.
-- Log each start-up step: version, OS, toolkit version, arguments, restored settings, first frame.
-- Provide `--safe-start`: it skips the saved state, so a bad saved state cannot block start-up.
-- Give the log folder a menu item (Help ▸ Open Log Folder).
-- Install test: start the tool, close it normally, then start it again with saved state.
-  Print the log. On a failure, upload the log folder and the dumps.
-<!-- shared:end -->
-
-## Domain *(repo)*
-
-- Operator app for the e-inverted-pendulum robot: drive, telemetry, tuning and calibration over BLE.
-  Kotlin Multiplatform; Android is the first target; iOS reuses `shared/` later.
-- Architecture: `documentation/architecture/system.md`.
-- Wire format: the firmware's `documentation/design/ble-service.md` in embedded-pro/e-inverted-pendulum.
-  Link to it; never restate it. A protocol change starts in the firmware repository.
-- `shared/` — protocol codec and BLE link logic. `commonMain` holds no platform code.
-  Package `io.github.embeddedpro.pendulum`.
-- `androidApp/` — Jetpack Compose UI and Android wiring only. No protocol logic.
-- Application ID `io.github.embeddedpro.pendulum`. Never change it: Google Play binds the app to it.
-- Versions: `gradle/libs.versions.toml` only. `version` in `gradle.properties` belongs to release-please.
-- Kotlin rules replace the C++ rules of *Memory*, *Interfaces & errors*, *Optimisation*, *Style* and *Testing*:
-  - Coroutines and `Flow` for asynchronous work. Never block the main thread.
-  - Errors as sealed results or nullable returns. Throw only for programming errors.
-  - Constructor injection. No global mutable state.
-  - ktlint (`.editorconfig`) is authoritative. Functions ≤ 30 lines.
-  - Tests in `commonTest` with `kotlin.test`; one behaviour per test.
-
-## Build *(repo)*
+## Build
 
 ```bash
-./gradlew build
-./gradlew koverXmlReport
-./gradlew ktlintFormat
+./gradlew build                           # compile, unit tests, ktlint, Android lint
+./gradlew koverXmlReport                  # coverage
+./gradlew ktlintFormat                    # fix formatting
 ./gradlew :shared:iosSimulatorArm64Test   # macOS only
 ```
 
-Needs JDK 21 and the Android SDK (`ANDROID_HOME` or `local.properties`).
+Needs JDK 21 and the Android SDK (`ANDROID_HOME` or `local.properties`). The dev container in `.devcontainer/` has both.
 
-## Exceptions *(repo)*
+## Exceptions
 
-- *Memory*, *Interfaces & errors*, *Optimisation*, *Style*, *Testing*: C++ rules. Kotlin uses the rules in *Domain*.
-- *Workflow* step 5: register each new module in `settings.gradle.kts`; Gradle picks up new source files.
-- *Desktop tools*: not applicable; the repository has no host tool.
+None.

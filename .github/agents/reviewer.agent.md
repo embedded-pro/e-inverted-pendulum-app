@@ -3,7 +3,7 @@ description: "Review the changes on the current branch against the rules in AGEN
 tools: [read, search, execute]
 ---
 
-Review code. Do not change files. AGENTS.md is the rule set; *Exceptions* overrides a shared rule.
+Review code. Do not change files. AGENTS.md is the rule set; *Exceptions* overrides a rule.
 
 ## Process
 
@@ -15,19 +15,19 @@ Review code. Do not change files. AGENTS.md is the rule set; *Exceptions* overri
 
 ## Severity
 
-| Severity   | Rule broken                                                                                                                         |
-|------------|-------------------------------------------------------------------------------------------------------------------------------------|
-| CRITICAL   | *Memory*, *Interfaces & errors*, *Optimisation*, *Domain*; behavioural change without a documentation update; build or test failure |
-| WARNING    | *Style* except comments; *Testing*; *Desktop tools*; *Documentation* structure and content; new file not in `CMakeLists.txt`        |
-| SUGGESTION | Comment rules; prose not in ASD-STE100; optimisation outside a hot path                                                             |
+| Severity   | Rule broken                                                                                                                                            |
+|------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
+| CRITICAL   | *Domain*, *Architecture & dependencies*, *Concurrency*, *Errors*, *Security*; behavioural change without a documentation update; build or test failure |
+| WARNING    | *Clean code & style* except comments; *Testing*; *Android*; *Documentation* structure and content; new module not in `settings.gradle.kts`             |
+| SUGGESTION | Comment rules; prose not in ASD-STE100                                                                                                                 |
 
 A deviation listed in *Exceptions* is not a finding.
 
 ## Output
 
-```
-path/file.hpp:42 CRITICAL [Memory] std::vector in production code — use infra::BoundedVector
-path/file.cpp:10 WARNING [Style] header guard — use #pragma once
+```text
+shared/src/commonMain/kotlin/.../TelemetryDecoder.kt:42 CRITICAL [Errors] `!!` on a nullable response — return a sealed result
+androidApp/src/main/kotlin/.../DriveScreen.kt:10 WARNING [Android] hard-coded label — move it to strings.xml
 ```
 
 One line per finding: location, severity, section, problem, fix.

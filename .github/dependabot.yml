@@ -11,6 +11,10 @@ updates:
         update-types:
           - patch
           - minor
+  - package-ecosystem: docker
+    directory: .devcontainer
+    schedule:
+      interval: weekly
   - package-ecosystem: gradle
     directory: /
     schedule:
