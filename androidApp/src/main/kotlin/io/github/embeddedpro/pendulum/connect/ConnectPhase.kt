@@ -112,7 +112,7 @@ fun connectPhaseOf(
         is LinkState.Negotiating -> ConnectPhase.Linking(link.address, LinkStep.AGREEING_MTU)
         is LinkState.Ready ->
             ConnectPhase.Ready(
-                LinkDetails(link.address, link.identity, link.mtu, featureRows(link.mtu, session.features)),
+                LinkDetails(link.address, link.identity, link.mtu, featureRows(link, session.features)),
             )
         is LinkState.Reconnecting -> ConnectPhase.Reconnecting(link.address, link.attempt)
     }
@@ -121,13 +121,18 @@ private fun robotsOf(advertisements: List<Advertisement>): List<FoundRobot> =
     advertisements.sortedByDescending { it.rssi }.map { FoundRobot(it.address, it.name, signalBars(it.rssi)) }
 
 private fun featureRows(
-    mtu: Int,
+    link: LinkState.Ready,
     usable: Set<ProtocolFeature>,
-): List<FeatureRow> =
-    ProtocolFeature.entries.map { feature ->
-        val fits = mtu >= feature.minimumMtu
-        FeatureRow(feature, feature in usable, if (feature !in usable && !fits) feature.minimumMtu else null)
+): List<FeatureRow> {
+    val robot =
+        link.identity.softwareRevision
+            ?.let(ProtocolVersion::parse)
+            ?.let(Compatibility::Compatible)
+    return ProtocolFeature.entries.map { feature ->
+        val onlyTheMtuStopsIt = feature !in usable && robot?.supports(feature) == true && link.mtu < feature.minimumMtu
+        FeatureRow(feature, feature in usable, if (onlyTheMtuStopsIt) feature.minimumMtu else null)
     }
+}
 
 private fun failureMessageOf(failure: LinkFailure): FailureMessage =
     when (failure) {

@@ -55,9 +55,8 @@ fun ConnectRoute(
                         ScanStep.STARTED, ScanStep.NONE -> Unit
                     }
                 },
-                onStop = connect::onStop,
                 onRobot = connect::onRobot,
-                onDisconnect = connect::onDisconnect,
+                onEnd = connect::onEnd,
                 onOpenSettings = { context.startActivity(context.appSettings()) },
             ),
     )

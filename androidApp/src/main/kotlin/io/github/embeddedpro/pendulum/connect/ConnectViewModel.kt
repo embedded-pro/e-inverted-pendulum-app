@@ -36,8 +36,6 @@ interface ConnectLink {
 
     fun scan()
 
-    fun stopScan()
-
     fun connect(address: String)
 
     fun disconnect()
@@ -99,9 +97,8 @@ class ConnectViewModel(
         permission.value = permission.value.refreshed(granted)
     }
 
-    fun onStop() = link.stopScan()
-
     fun onRobot(address: String) = link.connect(address)
 
-    fun onDisconnect() = link.disconnect()
+    /** Stop, Cancel and Disconnect: each ends the scan or the link and returns to idle. */
+    fun onEnd() = link.disconnect()
 }

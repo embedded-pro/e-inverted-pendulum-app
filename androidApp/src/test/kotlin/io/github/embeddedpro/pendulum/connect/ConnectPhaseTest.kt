@@ -41,6 +41,11 @@ class ConnectPhaseTest {
     }
 
     @Test
+    fun signalJustBelowThreeBarsHasTwo() {
+        assertEquals(2, signalBars(-71))
+    }
+
+    @Test
     fun signalOfMinusEightyHasTwoBars() {
         assertEquals(2, signalBars(-80))
     }
@@ -207,5 +212,19 @@ class ConnectPhaseTest {
     @Test
     fun idleWithoutAFailureShowsNone() {
         assertEquals(null, assertIs<ConnectPhase.Idle>(phase(LinkState.Idle())).failure)
+    }
+
+    @Test
+    fun featureNamesNoMtuWhenTheVersionIsUnreadable() {
+        val unreadable = DeviceInformation("v1", null, null, null)
+
+        val ready = assertIs<ConnectPhase.Ready>(phase(LinkState.Ready(ADDRESS, unreadable, mtu = 30)))
+
+        assertEquals(
+            null,
+            ready.details.features
+                .single { it.feature == ProtocolFeature.TUNING }
+                .neededMtu,
+        )
     }
 }

@@ -16,6 +16,10 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+private const val FIRST_ADVERTISEMENT_MS = 100L
+private const val LINK_READY_MS = 2_000L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConnectDemoTest {
@@ -37,9 +41,9 @@ class ConnectDemoTest {
     private fun TestScope.linkedToTheDemo(): ConnectViewModel {
         val viewModel = viewModel()
         viewModel.onScan()
-        advanceTimeBy(100)
+        advanceTimeBy(FIRST_ADVERTISEMENT_MS)
         viewModel.onRobot(DemoTransport.ADDRESS)
-        advanceTimeBy(2_000)
+        advanceTimeBy(LINK_READY_MS)
         return viewModel
     }
 
@@ -49,7 +53,7 @@ class ConnectDemoTest {
             val viewModel = viewModel()
 
             viewModel.onScan()
-            advanceTimeBy(100)
+            advanceTimeBy(FIRST_ADVERTISEMENT_MS)
 
             assertEquals(
                 listOf(
@@ -74,7 +78,7 @@ class ConnectDemoTest {
         runTest(dispatcher) {
             val details = assertIs<ConnectPhase.Ready>(linkedToTheDemo().state.value.phase).details
 
-            assertEquals(true, details.features.all { it.usable })
+            assertTrue(details.features.all { it.usable })
         }
 
     @Test
@@ -82,8 +86,34 @@ class ConnectDemoTest {
         runTest(dispatcher) {
             val viewModel = linkedToTheDemo()
 
-            viewModel.onDisconnect()
-            advanceTimeBy(100)
+            viewModel.onEnd()
+            advanceTimeBy(FIRST_ADVERTISEMENT_MS)
+
+            assertIs<ConnectPhase.Idle>(viewModel.state.value.phase)
+        }
+
+    @Test
+    fun cancelWhileLinkingReturnsToIdle() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            viewModel.onRobot(DemoTransport.ADDRESS)
+            advanceTimeBy(FIRST_ADVERTISEMENT_MS)
+
+            viewModel.onEnd()
+            advanceTimeBy(FIRST_ADVERTISEMENT_MS)
+
+            assertIs<ConnectPhase.Idle>(viewModel.state.value.phase)
+        }
+
+    @Test
+    fun stopWhileScanningReturnsToIdle() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            viewModel.onScan()
+            advanceTimeBy(FIRST_ADVERTISEMENT_MS)
+
+            viewModel.onEnd()
+            advanceTimeBy(FIRST_ADVERTISEMENT_MS)
 
             assertIs<ConnectPhase.Idle>(viewModel.state.value.phase)
         }

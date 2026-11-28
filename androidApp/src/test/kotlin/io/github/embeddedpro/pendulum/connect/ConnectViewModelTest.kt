@@ -25,10 +25,6 @@ private class FakeConnectLink : ConnectLink {
         actions += "scan"
     }
 
-    override fun stopScan() {
-        actions += "stop"
-    }
-
     override fun connect(address: String) {
         actions += "connect $address"
     }
@@ -161,10 +157,10 @@ class ConnectViewModelTest {
     }
 
     @Test
-    fun stopEndsTheScan() {
-        viewModel().onStop()
+    fun endStopsTheScanOrTheLink() {
+        viewModel().onEnd()
 
-        assertEquals(listOf("stop"), link.actions)
+        assertEquals(listOf("disconnect"), link.actions)
     }
 
     @Test
@@ -172,13 +168,6 @@ class ConnectViewModelTest {
         viewModel().onRobot("02:00:00:00:00:01")
 
         assertEquals(listOf("connect 02:00:00:00:00:01"), link.actions)
-    }
-
-    @Test
-    fun disconnectEndsTheLink() {
-        viewModel().onDisconnect()
-
-        assertEquals(listOf("disconnect"), link.actions)
     }
 
     @Test

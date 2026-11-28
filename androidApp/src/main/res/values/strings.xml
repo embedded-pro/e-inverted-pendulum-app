@@ -22,7 +22,7 @@
     <string name="cancel">Cancel</string>
     <string name="disconnect">Disconnect</string>
     <string name="unnamed_robot">Unnamed robot</string>
-    <string name="signal_bars">Signal %1$d/4</string>
+    <string name="signal_bars">Signal %1$d of 4 bars</string>
     <string name="step_connecting">Connecting to %1$s…</string>
     <string name="step_checking_version">Checking the protocol version of %1$s…</string>
     <string name="step_pairing">Pairing with %1$s…</string>

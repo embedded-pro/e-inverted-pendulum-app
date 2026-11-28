@@ -16,8 +16,6 @@ class RobotConnectLink(
 
     override fun scan() = link.scan()
 
-    override fun stopScan() = link.stopScan()
-
     override fun connect(address: String) = link.connect(address)
 
     override fun disconnect() = link.disconnect()

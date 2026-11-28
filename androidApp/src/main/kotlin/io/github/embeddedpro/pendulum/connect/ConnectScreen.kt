@@ -1,12 +1,17 @@
 package io.github.embeddedpro.pendulum.connect
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -15,9 +20,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.embeddedpro.pendulum.R
 import io.github.embeddedpro.pendulum.link.RadioAvailability
@@ -25,12 +33,13 @@ import io.github.embeddedpro.pendulum.protocol.ProtocolFeature
 import io.github.embeddedpro.pendulum.shell.PendulumTheme
 import io.github.embeddedpro.pendulum.shell.PermissionState
 
+private const val MAX_BARS = 4
+
 /** The operator's actions on the connect screen. */
 data class ConnectEvents(
     val onScan: () -> Unit,
-    val onStop: () -> Unit,
     val onRobot: (String) -> Unit,
-    val onDisconnect: () -> Unit,
+    val onEnd: () -> Unit,
     val onOpenSettings: () -> Unit,
 )
 
@@ -66,9 +75,9 @@ private fun PhaseView(
         ConnectPhase.Unavailable -> ScanButton(state.notice != Notice.UNSUPPORTED, events.onScan)
         is ConnectPhase.Idle -> IdleView(phase, state.notice != Notice.UNSUPPORTED, events)
         is ConnectPhase.Scanning -> ScanningView(phase, events)
-        is ConnectPhase.Linking -> LinkingView(phase, events.onDisconnect)
-        is ConnectPhase.Ready -> LinkDetailsView(phase.details, events.onDisconnect)
-        is ConnectPhase.Reconnecting -> ReconnectingView(phase, events.onDisconnect)
+        is ConnectPhase.Linking -> LinkingView(phase, events.onEnd)
+        is ConnectPhase.Ready -> LinkDetailsView(phase.details, events.onEnd)
+        is ConnectPhase.Reconnecting -> ReconnectingView(phase, events.onEnd)
     }
 }
 
@@ -97,7 +106,7 @@ private fun ScanningView(
     events: ConnectEvents,
 ) {
     Text(stringResource(R.string.scanning))
-    OutlinedButton(onClick = events.onStop) { Text(stringResource(R.string.stop)) }
+    OutlinedButton(onClick = events.onEnd) { Text(stringResource(R.string.stop)) }
     RobotList(phase.robots, events.onRobot)
 }
 
@@ -119,8 +128,28 @@ private fun RobotList(
                     )
                     Text(robot.address, style = MaterialTheme.typography.bodySmall)
                 }
-                Text(stringResource(R.string.signal_bars, robot.bars))
+                SignalBars(robot.bars)
             }
+        }
+    }
+}
+
+@Composable
+private fun SignalBars(bars: Int) {
+    val description = stringResource(R.string.signal_bars, bars)
+    Row(
+        modifier = Modifier.semantics { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.bar_gap)),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        (1..MAX_BARS).forEach { bar ->
+            val color = if (bar <= bars) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+            Box(
+                Modifier
+                    .width(dimensionResource(R.dimen.bar_width))
+                    .height(dimensionResource(R.dimen.bar_step) * bar)
+                    .background(color),
+            )
         }
     }
 }
@@ -167,7 +196,7 @@ private fun LinkDetailsView(
 
 @Composable
 private fun DetailRow(
-    label: Int,
+    @StringRes label: Int,
     value: String?,
 ) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -238,7 +267,7 @@ private fun featureText(feature: ProtocolFeature): Int =
         ProtocolFeature.CALIBRATION -> R.string.feature_calibration
     }
 
-private val previewEvents = ConnectEvents({}, {}, {}, {}, {})
+private val previewEvents = ConnectEvents({}, {}, {}, {})
 
 @Preview
 @Composable
