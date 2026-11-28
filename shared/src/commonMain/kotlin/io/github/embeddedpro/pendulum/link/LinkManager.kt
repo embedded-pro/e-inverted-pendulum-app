@@ -37,7 +37,7 @@ class LinkManager(
     private val transport: Transport,
     private val versionCheck: VersionCheck,
     private val scope: CoroutineScope,
-) : LinkDataPath {
+) : RobotLink {
     private sealed interface Outcome {
         data class Established(
             val connection: Connection,
@@ -62,7 +62,7 @@ class LinkManager(
     private var connection: Connection? = null
     private val readyLink = MutableStateFlow<ReadyLink?>(null)
 
-    val state: StateFlow<LinkState> = mutableState.asStateFlow()
+    override val state: StateFlow<LinkState> = mutableState.asStateFlow()
 
     /** Robots found by the last scan, one entry per address with its latest signal. */
     val scanResults: StateFlow<List<Advertisement>> = mutableScanResults.asStateFlow()
@@ -97,7 +97,7 @@ class LinkManager(
      * when the link ends, is never written on another link. A failed motion write is not reported:
      * motion is sent again at its own rate, and link loss shows in [state].
      */
-    fun sendMotion(value: ByteArray) {
+    override fun sendMotion(value: ByteArray) {
         readyLink.value?.let { it.motion.trySend(value.copyOf()) }
     }
 
@@ -141,7 +141,7 @@ class LinkManager(
     }
 
     /** Ends any link, scan or reconnection. Ends in [LinkState.Idle] unless the radio is unavailable. */
-    fun disconnect() {
+    override fun disconnect() {
         scope.launch {
             if (mutableState.value !is LinkState.Unavailable) replaceWork { mutableState.value = LinkState.Idle() }
         }
