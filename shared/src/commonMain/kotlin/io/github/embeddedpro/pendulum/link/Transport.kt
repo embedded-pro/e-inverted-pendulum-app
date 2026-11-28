@@ -68,7 +68,8 @@ interface Transport {
 }
 
 /**
- * One connected device. The implementation runs one operation at a time and queues concurrent calls.
+ * One connected device, callable from any thread. The implementation runs one operation at a time
+ * and queues concurrent calls.
  * Every operation fails with DISCONNECTED after link loss.
  */
 interface Connection {

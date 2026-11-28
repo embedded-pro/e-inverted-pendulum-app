@@ -49,7 +49,10 @@ sealed interface LinkState {
         val identity: DeviceInformation,
     ) : LinkState
 
-    /** Link usable; [mtu] in bytes decides which features fit. */
+    /**
+     * Link usable; [mtu] in bytes decides which features fit. While the link is being released,
+     * a data call can still return DISCONNECTED before the state changes.
+     */
     data class Ready(
         val address: String,
         val identity: DeviceInformation,

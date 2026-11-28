@@ -155,4 +155,83 @@ class LinkDataPathTest {
 
             assertEquals(listOf(listOf<Byte>(1)), motionWrites())
         }
+
+    @Test
+    fun motionWhileReconnectingIsNeverSentOnTheNextLink() =
+        runTest {
+            val manager = ready()
+            robot.drop()
+            runCurrent()
+
+            manager.sendMotion(byteArrayOf(5))
+            advanceTimeBy(1_001)
+
+            assertEquals(emptyList(), motionWrites())
+        }
+
+    @Test
+    fun motionWaitingWhenSwitchingRobotIsNeverSentOnTheNewLink() =
+        runTest {
+            val manager = ready()
+            val gate = CompletableDeferred<Unit>()
+            robot.unacknowledgedWriteGate = gate
+            manager.sendMotion(byteArrayOf(1))
+            runCurrent()
+            manager.sendMotion(byteArrayOf(2))
+
+            manager.connect(robot.address)
+            runCurrent()
+            robot.unacknowledgedWriteGate = null
+            gate.complete(Unit)
+            runCurrent()
+
+            assertEquals(listOf(listOf<Byte>(1)), motionWrites())
+        }
+
+    @Test
+    fun motionValueIsCopiedWhenQueued() =
+        runTest {
+            val manager = ready()
+            val gate = CompletableDeferred<Unit>()
+            robot.unacknowledgedWriteGate = gate
+            manager.sendMotion(byteArrayOf(1))
+            runCurrent()
+            val reused = byteArrayOf(2)
+
+            manager.sendMotion(reused)
+            reused[0] = 9
+            robot.unacknowledgedWriteGate = null
+            gate.complete(Unit)
+            runCurrent()
+
+            assertEquals(listOf(listOf<Byte>(1), listOf<Byte>(2)), motionWrites())
+        }
+
+    @Test
+    fun readWhileReconnectingIsDisconnected() =
+        runTest {
+            val manager = ready()
+            robot.drop()
+            runCurrent()
+
+            assertEquals(TransportResult.Failure(TransportError.DISCONNECTED), manager.read(mode))
+        }
+
+    @Test
+    fun readWhilePairingIsDisconnected() =
+        runTest {
+            robot.encryptGate = CompletableDeferred()
+            val manager = ready()
+
+            assertEquals(TransportResult.Failure(TransportError.DISCONNECTED), manager.read(mode))
+        }
+
+    @Test
+    fun failedWritePassesItsErrorToTheCaller() =
+        runTest {
+            val manager = ready()
+            robot.fail(FakeConnection.Operation.WRITE, TransportError.OPERATION_FAILED)
+
+            assertEquals(TransportResult.Failure(TransportError.OPERATION_FAILED), manager.write(mode, byteArrayOf(1)))
+        }
 }

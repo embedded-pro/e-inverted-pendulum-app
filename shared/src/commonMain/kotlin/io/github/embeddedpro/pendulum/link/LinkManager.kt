@@ -51,9 +51,16 @@ class LinkManager(
     private val mutableState = MutableStateFlow(initialState(transport.availability.value))
     private val mutableScanResults = MutableStateFlow<List<Advertisement>>(emptyList())
     private var work: Job? = null
+
+    /** The ready link with its own motion queue and sender; both end with the link. */
+    private class ReadyLink(
+        val connection: Connection,
+        val motion: Channel<ByteArray>,
+        val sender: Job,
+    )
+
     private var connection: Connection? = null
-    private val readyConnection = MutableStateFlow<Connection?>(null)
-    private val motionValues = Channel<ByteArray>(Channel.CONFLATED)
+    private val readyLink = MutableStateFlow<ReadyLink?>(null)
 
     val state: StateFlow<LinkState> = mutableState.asStateFlow()
 
@@ -62,32 +69,43 @@ class LinkManager(
 
     init {
         scope.launch { transport.availability.collect(::onAvailability) }
-        scope.launch { for (value in motionValues) readyConnection.value?.writeWithoutResponse(MOTION, value) }
     }
 
     /** Current value of [id]; DISCONNECTED unless [LinkState.Ready]. */
-    suspend fun read(id: CharacteristicId): TransportResult<ByteArray> = readyConnection.value?.read(id) ?: NOT_READY
+    suspend fun read(id: CharacteristicId): TransportResult<ByteArray> =
+        readyLink.value?.connection?.read(id) ?: NOT_READY
 
     /** Acknowledged write; DISCONNECTED unless [LinkState.Ready]. */
     suspend fun write(
         id: CharacteristicId,
         value: ByteArray,
-    ): TransportResult<Unit> = readyConnection.value?.write(id, value) ?: NOT_READY
+    ): TransportResult<Unit> = readyLink.value?.connection?.write(id, value) ?: NOT_READY
 
     /** Notifications on [id], unchanged and in arrival order, until the link is lost. */
     suspend fun subscribe(id: CharacteristicId): TransportResult<Flow<ByteArray>> =
-        readyConnection.value?.subscribe(id) ?: NOT_READY
+        readyLink.value?.connection?.subscribe(id) ?: NOT_READY
 
     /**
-     * Queues a motion value, written without response. At most one value waits; a newer one replaces it.
-     * A value sent before [LinkState.Ready], or still waiting when the link is lost, is dropped.
+     * Queues a copy of a motion value, written without response. At most one value waits; a newer one
+     * replaces it. Each link has its own queue, so a value sent before [LinkState.Ready], or still waiting
+     * when the link ends, is never written on another link. A failed motion write is not reported:
+     * motion is sent again at its own rate, and link loss shows in [state].
      */
     fun sendMotion(value: ByteArray) {
-        motionValues.trySend(value)
+        readyLink.value?.motion?.trySend(value.copyOf())
     }
 
-    private fun dropWaitingMotion() {
-        motionValues.tryReceive()
+    private fun openReadyLink(link: Connection) {
+        val motion = Channel<ByteArray>(Channel.CONFLATED)
+        val sender = scope.launch { for (value in motion) link.writeWithoutResponse(MOTION, value) }
+        readyLink.value = ReadyLink(link, motion, sender)
+    }
+
+    private fun closeReadyLink(link: Connection) {
+        val ready = readyLink.value?.takeIf { it.connection === link } ?: return
+        readyLink.value = null
+        ready.motion.close()
+        ready.sender.cancel()
     }
 
     /** Starts a scan. Only from [LinkState.Idle]; otherwise ignored. */
@@ -210,8 +228,7 @@ class LinkManager(
         if (!pair(link)) return Outcome.Failed(LinkFailure.PairingFailed)
         mutableState.value = LinkState.Negotiating(address, known)
         val mtu = negotiateMtu(link) ?: return Outcome.Failed(LinkFailure.ConnectFailed(TransportError.DISCONNECTED))
-        dropWaitingMotion()
-        readyConnection.value = link
+        openReadyLink(link)
         mutableState.value = LinkState.Ready(address, known, mtu)
         return Outcome.Established(link)
     }
@@ -240,8 +257,7 @@ class LinkManager(
     }
 
     private suspend fun release(link: Connection) {
-        if (readyConnection.value === link) readyConnection.value = null
-        dropWaitingMotion()
+        closeReadyLink(link)
         if (connection === link) connection = null
         withContext(NonCancellable) { link.disconnect() }
     }
