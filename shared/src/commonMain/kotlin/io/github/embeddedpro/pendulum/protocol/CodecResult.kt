@@ -37,3 +37,11 @@ sealed interface CodecResult<out T> {
             is Failure -> null
         }
 }
+
+internal inline fun <T, R> CodecResult<T>.then(next: (T) -> CodecResult<R>): CodecResult<R> =
+    when (this) {
+        is CodecResult.Success -> next(value)
+        is CodecResult.Failure -> this
+    }
+
+internal fun tooShort(): CodecResult<Nothing> = CodecResult.Failure(CodecError.TOO_SHORT)

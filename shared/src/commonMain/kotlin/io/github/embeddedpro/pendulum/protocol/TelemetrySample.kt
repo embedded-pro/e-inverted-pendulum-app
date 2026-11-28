@@ -32,7 +32,5 @@ data class TelemetrySample(
             if (!reader.isExhausted) return CodecResult.Failure(CodecError.TOO_LONG)
             return CodecResult.Success(sample)
         }
-
-        private fun tooShort(): CodecResult<Nothing> = CodecResult.Failure(CodecError.TOO_SHORT)
     }
 }
