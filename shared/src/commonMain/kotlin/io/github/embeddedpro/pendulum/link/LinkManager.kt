@@ -37,7 +37,7 @@ class LinkManager(
     private val transport: Transport,
     private val versionCheck: VersionCheck,
     private val scope: CoroutineScope,
-) {
+) : LinkDataPath {
     private sealed interface Outcome {
         data class Established(
             val connection: Connection,
@@ -71,12 +71,10 @@ class LinkManager(
         scope.launch { transport.availability.collect(::onAvailability) }
     }
 
-    /** Current value of [id]; DISCONNECTED unless [LinkState.Ready]. */
-    suspend fun read(id: CharacteristicId): TransportResult<ByteArray> =
+    override suspend fun read(id: CharacteristicId): TransportResult<ByteArray> =
         readyLink.value.let { ready -> if (ready == null) NOT_READY else ready.connection.read(id) }
 
-    /** Acknowledged write; DISCONNECTED unless [LinkState.Ready]. */
-    suspend fun write(
+    override suspend fun write(
         id: CharacteristicId,
         value: ByteArray,
     ): TransportResult<Unit> =
@@ -90,8 +88,7 @@ class LinkManager(
             }
         }
 
-    /** Notifications on [id], unchanged and in arrival order, until the link is lost. */
-    suspend fun subscribe(id: CharacteristicId): TransportResult<Flow<ByteArray>> =
+    override suspend fun subscribe(id: CharacteristicId): TransportResult<Flow<ByteArray>> =
         readyLink.value.let { ready -> if (ready == null) NOT_READY else ready.connection.subscribe(id) }
 
     /**
