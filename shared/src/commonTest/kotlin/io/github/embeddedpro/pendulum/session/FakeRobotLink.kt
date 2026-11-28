@@ -28,6 +28,9 @@ class FakeRobotLink : RobotLink {
     /** Values returned by the next reads of a characteristic, before [values]. */
     val scriptedReads = mutableMapOf<CharacteristicId, ArrayDeque<ByteArray>>()
 
+    /** Notifications sent in answer to the next writes of a characteristic, one per write. */
+    val scriptedReplies = mutableMapOf<CharacteristicId, ArrayDeque<ByteArray>>()
+
     /** When set, a read waits until the test completes it. */
     var readGate: CompletableDeferred<Unit>? = null
     var disconnects = 0
@@ -68,6 +71,7 @@ class FakeRobotLink : RobotLink {
     ): TransportResult<Unit> {
         writeFailure?.let { return TransportResult.Failure(it) }
         writes += id to value.toList()
+        scriptedReplies[id]?.removeFirstOrNull()?.let { notified.tryEmit(id to it) }
         return TransportResult.Success(Unit)
     }
 

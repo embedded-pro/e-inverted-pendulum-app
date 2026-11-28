@@ -2,7 +2,7 @@
 title: "Robot Session Design"
 type: design
 status: draft
-version: 0.3.1
+version: 0.3.2
 component: "robot-session"
 date: 2026-11-28
 ---
@@ -12,7 +12,7 @@ date: 2026-11-28
 | Title     | Robot Session Design |
 | Type      | design               |
 | Status    | draft                |
-| Version   | 0.3.1                |
+| Version   | 0.3.2                |
 | Component | robot-session        |
 | Date      | 2026-11-28           |
 
@@ -116,6 +116,9 @@ The session builds each request with the codec, sends it, and decodes the reply.
 - **Write:** check the value against the parameter's range before sending. The reply carries the value
   the robot now holds, which replaces the shown value whether the write was accepted or refused.
 - **Calibration:** read all values; after each accepted change, read all values again.
+
+A list stops at the first request that is not accepted, and reports that result. A malformed reply,
+a timeout or a link error ends the request with that error. Nothing is retried.
 
 The robot refuses tuning and calibration changes while armed. The session reports that refusal; it
 does not block the request itself, because the robot's mode may have changed since the last report.
