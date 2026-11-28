@@ -16,30 +16,23 @@ data class TelemetrySample(
     val cause: Coded<FaultCause>,
 ) {
     companion object {
-        private const val FLOAT_FIELDS = 6
-
         fun decode(frame: ByteArray): CodecResult<TelemetrySample> {
             val reader = ByteReader(frame)
-            val values = List(FLOAT_FIELDS) { reader.float32() }.filterNotNull()
-            val mode = reader.uint8()
-            val cause = reader.uint8()
-            if (values.size < FLOAT_FIELDS || mode == null || cause == null) {
-                return CodecResult.Failure(CodecError.TOO_SHORT)
-            }
-            if (!reader.isExhausted) return CodecResult.Failure(CodecError.TOO_LONG)
-            val (pitch, pitchRate, velocity, yawRate, effortLeft) = values
-            return CodecResult.Success(
+            val sample =
                 TelemetrySample(
-                    pitch = pitch,
-                    pitchRate = pitchRate,
-                    velocity = velocity,
-                    yawRate = yawRate,
-                    effortLeft = effortLeft,
-                    effortRight = values[FLOAT_FIELDS - 1],
-                    mode = codedOf(mode),
-                    cause = codedOf(cause),
-                ),
-            )
+                    pitch = reader.float32() ?: return tooShort(),
+                    pitchRate = reader.float32() ?: return tooShort(),
+                    velocity = reader.float32() ?: return tooShort(),
+                    yawRate = reader.float32() ?: return tooShort(),
+                    effortLeft = reader.float32() ?: return tooShort(),
+                    effortRight = reader.float32() ?: return tooShort(),
+                    mode = codedOf(reader.uint8() ?: return tooShort()),
+                    cause = codedOf(reader.uint8() ?: return tooShort()),
+                )
+            if (!reader.isExhausted) return CodecResult.Failure(CodecError.TOO_LONG)
+            return CodecResult.Success(sample)
         }
+
+        private fun tooShort(): CodecResult<Nothing> = CodecResult.Failure(CodecError.TOO_SHORT)
     }
 }

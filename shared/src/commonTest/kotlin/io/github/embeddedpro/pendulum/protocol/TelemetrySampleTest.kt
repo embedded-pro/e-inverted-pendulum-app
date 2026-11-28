@@ -67,8 +67,7 @@ class TelemetrySampleTest {
 
         val sample = TelemetrySample.decode(withUnknownCodes).valueOrNull()
 
-        assertEquals(Coded.Unknown(9), sample?.mode)
-        assertEquals(Coded.Unknown(7), sample?.cause)
+        assertEquals(Coded.Unknown(9) to Coded.Unknown(7), sample?.mode to sample?.cause)
     }
 
     @Test
