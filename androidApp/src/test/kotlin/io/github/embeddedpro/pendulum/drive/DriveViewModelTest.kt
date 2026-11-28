@@ -1,5 +1,9 @@
 package io.github.embeddedpro.pendulum.drive
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.embeddedpro.pendulum.link.LinkState
 import io.github.embeddedpro.pendulum.link.TransportError
 import io.github.embeddedpro.pendulum.protocol.Coded
@@ -13,6 +17,7 @@ import io.github.embeddedpro.pendulum.protocol.RobotMode
 import io.github.embeddedpro.pendulum.protocol.TelemetrySample
 import io.github.embeddedpro.pendulum.session.CommandResult
 import io.github.embeddedpro.pendulum.session.SessionState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +31,9 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private const val HOLD_MS = 1_000L
 private val READY = LinkState.Ready("02:00:00:00:00:01", DeviceInformation("1.0", null, null, null), 247)
@@ -37,8 +44,13 @@ private class FakeDriveSession : DriveSession {
     val setpoints = mutableListOf<Setpoints>()
     var releases = 0
     var result: CommandResult = CommandResult.Accepted
+    var gate: CompletableDeferred<Unit>? = null
 
-    override suspend fun command(command: ModeCommand): CommandResult = result.also { commands += command }
+    override suspend fun command(command: ModeCommand): CommandResult {
+        commands += command
+        gate?.await()
+        return result
+    }
 
     override fun drive(
         velocity: Float,
@@ -51,6 +63,9 @@ private class FakeDriveSession : DriveSession {
         releases++
     }
 }
+
+private val SAMPLE =
+    TelemetrySample(0.1f, 0.2f, 0.3f, 0.4f, 0.5f, -0.5f, Coded.Known(RobotMode.ARMED), Coded.Known(FaultCause.NONE))
 
 private fun mode(mode: RobotMode) =
     ModeState(Coded.Known(mode), Coded.Known(FaultCause.NONE), null, Coded.Known(CommandOutcome.NONE_YET))
@@ -110,6 +125,7 @@ class DriveViewModelTest {
     @Test
     fun holdingArmForOneSecondSendsArm() =
         runTest(dispatcher) {
+            robotIn(RobotMode.IDLE)
             val viewModel = DriveViewModel(session)
 
             viewModel.onArmHold(true)
@@ -134,6 +150,7 @@ class DriveViewModelTest {
     @Test
     fun armIsSentOnlyOnceWhileHeld() =
         runTest(dispatcher) {
+            robotIn(RobotMode.IDLE)
             val viewModel = DriveViewModel(session)
 
             viewModel.onArmHold(true)
@@ -150,7 +167,7 @@ class DriveViewModelTest {
             viewModel.onArmHold(true)
             runCurrent()
 
-            assertEquals(true, viewModel.state.value.holding)
+            assertTrue(viewModel.state.value.holding)
         }
 
     @Test
@@ -172,6 +189,7 @@ class DriveViewModelTest {
     @Test
     fun failedArmIsShown() =
         runTest(dispatcher) {
+            robotIn(RobotMode.IDLE)
             session.result = CommandResult.Failed(TransportError.DISCONNECTED)
             val viewModel = DriveViewModel(session)
 
@@ -203,7 +221,7 @@ class DriveViewModelTest {
             val viewModel = DriveViewModel(session)
             runCurrent()
 
-            assertEquals(true, viewModel.state.value.joystickEnabled)
+            assertTrue(viewModel.state.value.joystickEnabled)
         }
 
     @Test
@@ -213,7 +231,7 @@ class DriveViewModelTest {
             val viewModel = DriveViewModel(session)
             runCurrent()
 
-            assertEquals(false, viewModel.state.value.joystickEnabled)
+            assertFalse(viewModel.state.value.joystickEnabled)
         }
 
     @Test
@@ -223,7 +241,7 @@ class DriveViewModelTest {
             val viewModel = DriveViewModel(session)
             runCurrent()
 
-            assertEquals(false, viewModel.state.value.joystickEnabled)
+            assertFalse(viewModel.state.value.joystickEnabled)
         }
 
     @Test
@@ -271,7 +289,7 @@ class DriveViewModelTest {
         }
 
     @Test
-    fun effortsAreShownInPercent() =
+    fun leftEffortIsShownInPercent() =
         runTest(dispatcher) {
             session.state.value =
                 SessionState(
@@ -307,5 +325,87 @@ class DriveViewModelTest {
             runCurrent()
 
             assertNull(viewModel.state.value.telemetry)
+        }
+
+    @Test
+    fun rightEffortIsShownInPercent() =
+        runTest(dispatcher) {
+            session.state.value = SessionState(link = READY, telemetry = SAMPLE)
+            val viewModel = DriveViewModel(session)
+            runCurrent()
+
+            assertEquals(-50.0f, checkNotNull(viewModel.state.value.telemetry).effortRightPercent, 1e-3f)
+        }
+
+    @Test
+    fun armIsNotSentWhenTheModeLeftIdleDuringTheHold() =
+        runTest(dispatcher) {
+            robotIn(RobotMode.IDLE)
+            val viewModel = DriveViewModel(session)
+            viewModel.onArmHold(true)
+            runCurrent()
+
+            robotIn(RobotMode.FAULT)
+            advanceTimeBy(HOLD_MS + 1)
+
+            assertEquals(emptyList(), session.commands)
+        }
+
+    @Test
+    fun liftingDuringTheReadBackKeepsTheOutcome() =
+        runTest(dispatcher) {
+            robotIn(RobotMode.IDLE)
+            session.gate = CompletableDeferred()
+            val viewModel = DriveViewModel(session)
+            viewModel.onArmHold(true)
+            advanceTimeBy(HOLD_MS + 1)
+
+            viewModel.onArmHold(false)
+            checkNotNull(session.gate).complete(Unit)
+            runCurrent()
+
+            assertEquals(
+                CommandResult.Accepted,
+                viewModel.state.value.outcome
+                    ?.result,
+            )
+        }
+
+    @Test
+    fun secondDisarmWhileOneIsInFlightIsIgnored() =
+        runTest(dispatcher) {
+            session.gate = CompletableDeferred()
+            val viewModel = DriveViewModel(session)
+            viewModel.onDisarm()
+            runCurrent()
+
+            viewModel.onDisarm()
+            runCurrent()
+
+            assertEquals(1, session.commands.size)
+        }
+
+    @Test
+    fun telemetryThatIsNotUsableIsShown() =
+        runTest(dispatcher) {
+            robotIn(RobotMode.IDLE, features = setOf(ProtocolFeature.MODE))
+            val viewModel = DriveViewModel(session)
+            runCurrent()
+
+            assertFalse(viewModel.state.value.telemetryUsable)
+        }
+
+    @Test
+    fun leavingTheScreenReleasesTheSetpoints() =
+        runTest(dispatcher) {
+            val store = ViewModelStore()
+            ViewModelProvider.create(
+                store,
+                viewModelFactory { initializer { DriveViewModel(session) } },
+            )[DriveViewModel::class]
+
+            store.clear()
+
+            assertEquals(1, session.releases)
         }
 }

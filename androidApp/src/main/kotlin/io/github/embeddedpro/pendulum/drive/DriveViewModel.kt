@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val ARM_HOLD_MS = 1_000L
@@ -80,27 +81,29 @@ class DriveViewModel(
 ) : ViewModel() {
     private val local = MutableStateFlow(Local())
     private var hold: Job? = null
+    private var inFlight: Job? = null
 
     val state: StateFlow<DriveState> =
         combine(session.state, local, ::driveStateOf)
             .stateIn(viewModelScope, SharingStarted.Eagerly, driveStateOf(session.state.value, local.value))
 
-    /** The operator pressed or let go of the arm control; arm goes out after a 1 s hold. */
+    /** The operator pressed or let go of the arm control; arm goes out once after a 1 s hold, if still idle. */
     fun onArmHold(pressed: Boolean) {
         hold?.cancel()
-        local.value = local.value.copy(holding = pressed)
+        hold = null
+        local.update { it.copy(holding = pressed) }
         if (!pressed) return
         hold =
             viewModelScope.launch {
                 delay(ARM_HOLD_MS)
-                local.value = local.value.copy(holding = false)
-                send(ModeCommand.ARM)
+                hold = null
+                local.update { it.copy(holding = false) }
+                if (state.value.control == ModeControl.ARM) send(ModeCommand.ARM)
             }
     }
 
-    fun onDisarm() {
-        viewModelScope.launch { send(ModeCommand.DISARM) }
-    }
+    /** One tap; ignored while a mode command is in flight. */
+    fun onDisarm() = send(ModeCommand.DISARM)
 
     /** The thumb is at ([x], [y]) of the stick's reach, x to the right and y down. */
     fun onStick(
@@ -113,18 +116,28 @@ class DriveViewModel(
 
     fun onStickReleased() = session.release()
 
-    private suspend fun send(command: ModeCommand) {
-        val result = session.command(command)
-        local.value =
-            local.value.copy(
-                outcome =
-                    Outcome(
-                        command,
-                        result,
-                        session.state.value.mode
-                            ?.mode,
-                    ),
-            )
+    override fun onCleared() {
+        hold?.cancel()
+        session.release()
+    }
+
+    private fun send(command: ModeCommand) {
+        if (inFlight?.isActive == true) return
+        inFlight =
+            viewModelScope.launch {
+                val result = session.command(command)
+                local.update {
+                    it.copy(
+                        outcome =
+                            Outcome(
+                                command,
+                                result,
+                                session.state.value.mode
+                                    ?.mode,
+                            ),
+                    )
+                }
+            }
     }
 }
 

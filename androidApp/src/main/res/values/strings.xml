@@ -74,4 +74,11 @@
     <string name="effort_right">Right motor %1$.0f %%</string>
     <string name="joystick">Joystick</string>
     <string name="joystick_disabled">Joystick, available when armed</string>
+    <string name="efforts_no_telemetry">Motor efforts: no telemetry</string>
+    <string name="error_timeout">no reply in time</string>
+    <string name="error_disconnected">the link was lost</string>
+    <string name="error_not_found">the robot does not have this feature</string>
+    <string name="error_encryption">the link could not be encrypted</string>
+    <string name="error_pairing">pairing failed</string>
+    <string name="error_operation">the phone refused the operation</string>
 </resources>

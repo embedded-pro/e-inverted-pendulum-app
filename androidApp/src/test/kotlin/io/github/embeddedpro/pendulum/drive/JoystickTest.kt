@@ -1,9 +1,11 @@
 package io.github.embeddedpro.pendulum.drive
 
+import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 private const val TOLERANCE = 1e-4f
+private const val DIAGONAL_SHARE = 0.70710677f
 
 class JoystickTest {
     @Test
@@ -47,14 +49,12 @@ class JoystickTest {
     }
 
     @Test
-    fun diagonalStaysInsideTheRobotRange() {
-        val setpoints = joystickSetpoints(1.0f, -1.0f)
-
-        assertEquals(1.0f, setpoints.velocity / 0.70710677f, 1e-3f)
+    fun diagonalAtTheEdgeIsHeldToFullReach() {
+        assertEquals(DIAGONAL_SHARE, joystickSetpoints(1.0f, -1.0f).velocity, TOLERANCE)
     }
 
     @Test
     fun knobIsHeldInsideTheCircle() {
-        assertEquals(1.0f, clampToCircle(3.0f, 4.0f).let { kotlin.math.hypot(it.first, it.second) }, TOLERANCE)
+        assertEquals(1.0f, clampToCircle(3.0f, 4.0f).let { hypot(it.first, it.second) }, TOLERANCE)
     }
 }
