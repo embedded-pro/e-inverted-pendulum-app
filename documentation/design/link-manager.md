@@ -2,7 +2,7 @@
 title: "Link Manager Design"
 type: design
 status: draft
-version: 0.3.0
+version: 0.4.0
 component: "link-manager"
 date: 2026-11-28
 ---
@@ -12,7 +12,7 @@ date: 2026-11-28
 | Title     | Link Manager Design |
 | Type      | design              |
 | Status    | draft               |
-| Version   | 0.3.0               |
+| Version   | 0.4.0               |
 | Component | link-manager        |
 | Date      | 2026-11-28          |
 
@@ -104,6 +104,20 @@ disconnects or chooses another robot. Each reconnection runs the whole sequence 
 check, pairing, MTU.
 
 A link that fails before *ready* is not retried. The state shows the reason, and the operator decides.
+
+### Part G — Request and response
+
+Tuning and calibration are request and response on one characteristic. The robot ignores a request
+that arrives while it still sends the previous reply. A request queue above the link manager therefore
+keeps one request in flight: the next one waits for the reply or the timeout.
+
+A reply counts only when it repeats the first two bytes of the request, the operation and the index or
+side. A late reply to an earlier request is ignored. A request without a matching reply after 2 s ends
+with a timeout and is not retried; the operator decides. A caller that gives up still holds the queue
+until its reply or timeout, so the next request never reaches the robot while it sends a reply.
+
+Each request enables notifications for its own reply before it writes, so the reply cannot be missed.
+This costs one extra exchange with the robot per request, which suits requests made by the operator.
 
 ---
 
@@ -226,16 +240,17 @@ graph LR
 
 ## Constraints & Limitations
 
-| Constraint          | Value / Description                                                                                                 |
-|---------------------|---------------------------------------------------------------------------------------------------------------------|
-| One robot           | One link at a time, as the robot allows                                                                             |
-| Connect timeout     | 10 s from connect to *checking*                                                                                     |
-| Pairing timeout     | 30 s, so the operator can answer the platform's dialog                                                              |
-| Reconnection delays | 1, 2, 4, 8 s, then every 10 s, until the operator stops                                                             |
-| Pairing retries     | One retry after removing a stale bond                                                                               |
-| Motion writes       | At most one waiting; newer replaces older                                                                           |
-| Version check       | Needs the firmware change [e-inverted-pendulum#104](https://github.com/embedded-pro/e-inverted-pendulum/issues/104) |
-| Background          | The platform can stop scanning and limit links in the background; see Decision 3                                    |
+| Constraint          | Value / Description                                                                                                   |
+|---------------------|-----------------------------------------------------------------------------------------------------------------------|
+| One robot           | One link at a time, as the robot allows                                                                               |
+| Connect timeout     | 10 s from connect to *checking*                                                                                       |
+| Pairing timeout     | 30 s, so the operator can answer the platform's dialog                                                                |
+| Reconnection delays | 1, 2, 4, 8 s, then every 10 s, until the operator stops                                                               |
+| Request reply       | 2 s timeout; one request in flight; no retry. A late reply with the same operation and index matches the next request |
+| Pairing retries     | One retry after removing a stale bond                                                                                 |
+| Motion writes       | At most one waiting; newer replaces older                                                                             |
+| Version check       | Needs the firmware change [e-inverted-pendulum#104](https://github.com/embedded-pro/e-inverted-pendulum/issues/104)   |
+| Background          | The platform can stop scanning and limit links in the background; see Decision 3                                      |
 
 ---
 
