@@ -82,13 +82,14 @@ A short or malformed frame decodes to an error value, never to an exception.
 
 ## M3 — BLE link
 
-| Step | Change                                                                                     | Exit condition                                        |
-|------|--------------------------------------------------------------------------------------------|-------------------------------------------------------|
-| 3.1  | Design document `design/link-manager.md`: states, reconnect, MTU and pairing rules         | Approved                                              |
-| 3.2  | Transport interface in `commonMain` and a fake transport for tests                         | Fake replays scripted notifications and failures      |
-| 3.3  | Link manager state machine on the fake: scan, connect, version check, pair, MTU, reconnect | Host tests for every state transition                 |
-| 3.4  | Kable transport; Android bonding and permission hooks in `androidMain`                     | Connects to the robot; MTU ≥ 33 bytes reported        |
-| 3.5  | Request queue for tuning and calibration: one request at a time, timeout, no retry         | Host test: a second request waits for the first reply |
+| Step | Change                                                                                     | Exit condition                                         |
+|------|--------------------------------------------------------------------------------------------|--------------------------------------------------------|
+| 3.1  | Design document `design/link-manager.md`: states, reconnect, MTU and pairing rules         | Approved                                               |
+| 3.2  | Transport interface in `commonMain` and a fake transport for tests                         | Fake replays scripted notifications and failures       |
+| 3.3  | Link manager state machine on the fake: scan, connect, version check, pair, MTU, reconnect | Host tests for every state transition                  |
+| 3.3b | Link manager data path: notifications, writes, latest-value-wins motion                    | Host test: a newer motion value replaces a waiting one |
+| 3.4  | Kable transport; Android bonding and permission hooks in `androidMain`                     | Connects to the robot; MTU ≥ 33 bytes reported         |
+| 3.5  | Request queue for tuning and calibration: one request at a time, timeout, no retry         | Host test: a second request waits for the first reply  |
 
 ```mermaid
 stateDiagram-v2

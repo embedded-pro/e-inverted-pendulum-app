@@ -2,7 +2,7 @@
 title: "Link Manager Design"
 type: design
 status: draft
-version: 0.1.0
+version: 0.2.0
 component: "link-manager"
 date: 2026-11-28
 ---
@@ -12,7 +12,7 @@ date: 2026-11-28
 | Title     | Link Manager Design |
 | Type      | design              |
 | Status    | draft               |
-| Version   | 0.1.0               |
+| Version   | 0.2.0               |
 | Component | link-manager        |
 | Date      | 2026-11-28          |
 
@@ -44,8 +44,11 @@ date: 2026-11-28
 ### Part A — One robot, one link
 
 The robot accepts one client. The link manager therefore holds at most one robot. Choosing another
-robot ends the current link first. The chosen robot is remembered by its address, which the robot
-derives from its factory identity and keeps across resets.
+robot ends the current link first. The old link is fully closed before the new one starts.
+The chosen robot is remembered by its address, which the robot derives from its factory identity
+and keeps across resets.
+
+All link work runs in one confined context, so two operations never change the state at once.
 
 ### Part B — Check before pairing
 
@@ -135,16 +138,16 @@ Boundaries:
 
 ## Data Model
 
-| Entity     | Field           | Type / Unit                                               | Notes                                 |
-|------------|-----------------|-----------------------------------------------------------|---------------------------------------|
-| Robot      | address         | text                                                      | Stable across robot resets            |
-| Robot      | name            | text                                                      | From the advertisement; may be absent |
-| Robot      | signal strength | dBm                                                       | Latest advertisement                  |
-| Link state | phase           | one of the states below                                   |                                       |
-| Link state | robot           | robot                                                     | Absent in *idle* and *scanning*       |
-| Link state | MTU             | bytes                                                     | Present from *ready*                  |
-| Link state | device identity | firmware, manufacturer, model                             | Present from *checking*               |
-| Link state | failure         | unavailable, incompatible, connect failed, pairing failed | Present after a failure               |
+| Entity     | Field           | Type / Unit                                               | Notes                                                   |
+|------------|-----------------|-----------------------------------------------------------|---------------------------------------------------------|
+| Robot      | address         | text                                                      | Stable across robot resets                              |
+| Robot      | name            | text                                                      | In scan results only; may be absent                     |
+| Robot      | signal strength | dBm                                                       | In scan results only                                    |
+| Link state | phase           | one of the states below                                   |                                                         |
+| Link state | address         | text                                                      | Absent in *idle* and *scanning*                         |
+| Link state | MTU             | bytes                                                     | Present from *ready*                                    |
+| Link state | device identity | firmware, manufacturer, model                             | Present from *pairing*; kept in an incompatible failure |
+| Link state | failure         | unavailable, incompatible, connect failed, pairing failed | Present after a failure                                 |
 
 ---
 
