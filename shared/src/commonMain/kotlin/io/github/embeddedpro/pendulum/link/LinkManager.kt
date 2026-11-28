@@ -5,6 +5,7 @@ import io.github.embeddedpro.pendulum.protocol.RobotService
 import io.github.embeddedpro.pendulum.protocol.VersionCheck
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val CONNECT_TIMEOUT_MS = 10_000L
@@ -90,19 +92,21 @@ class LinkManager(
 
     private fun replaceWork(next: suspend () -> Unit) {
         val previous = work
-        val ending = connection
-        connection = null
         work =
             scope.launch {
                 previous?.cancelAndJoin()
-                ending?.disconnect()
+                connection?.let { release(it) }
                 next()
             }
     }
 
     private fun onAvailability(availability: RadioAvailability) {
         if (availability != RadioAvailability.AVAILABLE) {
-            replaceWork { mutableState.value = LinkState.Unavailable(availability) }
+            replaceWork {
+                val now = transport.availability.value
+                mutableState.value =
+                    if (now == RadioAvailability.AVAILABLE) LinkState.Idle() else LinkState.Unavailable(now)
+            }
         } else if (mutableState.value is LinkState.Unavailable) {
             mutableState.value = LinkState.Idle()
         }
@@ -172,19 +176,17 @@ class LinkManager(
         mutableState.value = LinkState.Pairing(address, known)
         if (!pair(link)) return Outcome.Failed(LinkFailure.PairingFailed)
         mutableState.value = LinkState.Negotiating(address, known)
-        val mtu =
-            when (val agreed = link.requestMtu(LARGEST_MTU)) {
-                is TransportResult.Success -> agreed.value
-                is TransportResult.Failure ->
-                    if (agreed.error == TransportError.DISCONNECTED) {
-                        return Outcome.Failed(LinkFailure.ConnectFailed(agreed.error))
-                    } else {
-                        DEFAULT_MTU
-                    }
-            }
+        val mtu = negotiateMtu(link) ?: return Outcome.Failed(LinkFailure.ConnectFailed(TransportError.DISCONNECTED))
         mutableState.value = LinkState.Ready(address, known, mtu)
         return Outcome.Established(link)
     }
+
+    /** The agreed MTU, the default after a refused request, or null when the link is lost. */
+    private suspend fun negotiateMtu(link: Connection): Int? =
+        when (val agreed = link.requestMtu(LARGEST_MTU)) {
+            is TransportResult.Success -> agreed.value
+            is TransportResult.Failure -> if (agreed.error == TransportError.DISCONNECTED) null else DEFAULT_MTU
+        }
 
     private suspend fun pair(link: Connection): Boolean =
         withTimeoutOrNull(PAIRING_TIMEOUT_MS) {
@@ -204,7 +206,7 @@ class LinkManager(
 
     private suspend fun release(link: Connection) {
         if (connection === link) connection = null
-        link.disconnect()
+        withContext(NonCancellable) { link.disconnect() }
     }
 
     private fun finish(failure: LinkFailure) {

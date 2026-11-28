@@ -45,8 +45,10 @@ date: 2026-11-28
 
 The robot accepts one client. The link manager therefore holds at most one robot. Choosing another
 robot ends the current link first. The old link is fully closed before the new one starts.
-All link work runs in one confined context, so two operations never change the state at once. The chosen robot is remembered by its address, which the robot
-derives from its factory identity and keeps across resets.
+The chosen robot is remembered by its address, which the robot derives from its factory identity
+and keeps across resets.
+
+All link work runs in one confined context, so two operations never change the state at once.
 
 ### Part B — Check before pairing
 

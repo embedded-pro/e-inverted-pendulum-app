@@ -403,7 +403,24 @@ class LinkManagerTest {
             manager.connect(address)
             runCurrent()
 
-            assertEquals(1, robot.disconnects)
+            assertEquals(listOf("connect", "disconnect", "connect"), transport.log)
+        }
+
+    @Test
+    fun connectRightAfterDisconnectWaitsForTheSlowDisconnect() =
+        runTest {
+            val manager = connected()
+            val gate = CompletableDeferred<Unit>()
+            robot.disconnectGate = gate
+
+            manager.disconnect()
+            runCurrent()
+            manager.connect(address)
+            runCurrent()
+            gate.complete(Unit)
+            runCurrent()
+
+            assertEquals(listOf("connect", "disconnect", "connect"), transport.log)
         }
 
     @Test

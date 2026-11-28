@@ -9,7 +9,9 @@ import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.transformWhile
 
 class FakeTransport : Transport {
-    val robot = FakeConnection(address = "00:80:E1:26:4A:1C")
+    /** Connects and disconnects, in the order they happened. */
+    val log = mutableListOf<String>()
+    val robot = FakeConnection(address = "00:80:E1:26:4A:1C", log = log)
     val advertisements = mutableListOf<Advertisement>()
     val connectRequests = mutableListOf<String>()
 
@@ -25,6 +27,7 @@ class FakeTransport : Transport {
 
     override suspend fun connect(address: String): TransportResult<Connection> {
         connectRequests += address
+        log += "connect"
         connectGate?.await()
         connectFailures.removeFirstOrNull()?.let { return TransportResult.Failure(it) }
         robot.connected.value = true
@@ -34,6 +37,7 @@ class FakeTransport : Transport {
 
 class FakeConnection(
     override val address: String,
+    private val log: MutableList<String> = mutableListOf(),
 ) : Connection {
     enum class Operation { READ, WRITE, WRITE_WITHOUT_RESPONSE, SUBSCRIBE, ENCRYPT, REMOVE_BOND, REQUEST_MTU }
 
@@ -53,6 +57,9 @@ class FakeConnection(
         private set
     var disconnects = 0
         private set
+
+    /** When set, disconnect stays in flight until the test completes it. */
+    var disconnectGate: CompletableDeferred<Unit>? = null
 
     /** When set, encrypt stays in flight until the test completes it. */
     var encryptGate: CompletableDeferred<Unit>? = null
@@ -133,7 +140,9 @@ class FakeConnection(
         attempt(Operation.REQUEST_MTU) { TransportResult.Success(minOf(bytes, mtuLimit)) }
 
     override suspend fun disconnect() {
+        disconnectGate?.await()
         disconnects++
+        log += "disconnect"
         drop()
     }
 
