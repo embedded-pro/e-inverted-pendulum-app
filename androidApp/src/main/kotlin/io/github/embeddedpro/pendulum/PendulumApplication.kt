@@ -2,12 +2,15 @@ package io.github.embeddedpro.pendulum
 
 import android.app.Application
 import androidx.lifecycle.ProcessLifecycleOwner
+import io.github.embeddedpro.pendulum.demo.DemoTransport
 import io.github.embeddedpro.pendulum.shell.AppGraph
 import io.github.embeddedpro.pendulum.shell.ForegroundReporter
-import io.github.embeddedpro.pendulum.shell.UnsupportedTransport
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 class PendulumApplication : Application() {
-    val graph by lazy { AppGraph(UnsupportedTransport()) }
+    val graph by lazy { AppGraph(DemoTransport(CoroutineScope(SupervisorJob() + Dispatchers.Default))) }
 
     override fun onCreate() {
         super.onCreate()

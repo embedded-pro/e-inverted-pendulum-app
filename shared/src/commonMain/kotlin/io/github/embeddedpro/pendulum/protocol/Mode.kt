@@ -1,5 +1,8 @@
 package io.github.embeddedpro.pendulum.protocol
 
+/** Size of the mode characteristic value, in bytes. */
+internal const val MODE_SIZE = 4
+
 /** Safety supervisor mode of the robot. */
 enum class RobotMode(
     override val code: Int,
