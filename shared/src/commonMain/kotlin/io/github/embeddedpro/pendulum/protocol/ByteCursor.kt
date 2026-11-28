@@ -10,6 +10,8 @@ internal class ByteWriter(
     private val buffer = ByteArray(capacity)
     private var position = 0
 
+    fun uint8(value: Int): ByteWriter = put(value.toByte())
+
     fun float32(value: Float): ByteWriter {
         val bits = value.toRawBits()
         repeat(FLOAT_SIZE) { put((bits ushr (it * BITS_PER_BYTE)).toByte()) }
@@ -40,10 +42,22 @@ internal class ByteReader(
             Float.fromBits(bits)
         }
 
+    fun bytes(count: Int): ByteArray? = take(count)?.let { bytes.copyOfRange(it, it + count) }
+
     private fun take(count: Int): Int? {
         if (bytes.size - position < count) return null
         val start = position
         position += count
         return start
+    }
+}
+
+internal fun ByteReader.name(): CodecResult<String> {
+    val length = uint8() ?: return tooShort()
+    val text = bytes(length) ?: return tooShort()
+    return try {
+        CodecResult.Success(text.decodeToString(throwOnInvalidSequence = true))
+    } catch (_: CharacterCodingException) {
+        CodecResult.Failure(CodecError.BAD_TEXT)
     }
 }
