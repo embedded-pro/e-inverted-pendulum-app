@@ -81,4 +81,13 @@
     <string name="error_encryption">the link could not be encrypted</string>
     <string name="error_pairing">pairing failed</string>
     <string name="error_operation">the phone refused the operation</string>
+    <string name="tuning_disarm_first">The robot is armed. Disarm it to change the tuning.</string>
+    <string name="tuning_not_usable">Tuning is not usable on this link. See Connect.</string>
+    <string name="tuning_loading">Loading the tuning…</string>
+    <string name="tuning_load_failed">Loading failed: %1$s</string>
+    <string name="tuning_load_again">Load again</string>
+    <string name="tuning_refused">The robot refused the change. The value shown is the one it holds.</string>
+    <string name="tuning_out_of_range">The value is outside the parameter\'s range. Nothing was sent.</string>
+    <string name="tuning_failed">The change failed: %1$s.</string>
+    <string name="tuning_malformed">The robot\'s reply could not be read.</string>
 </resources>

@@ -34,11 +34,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.github.embeddedpro.pendulum.R
-import io.github.embeddedpro.pendulum.link.TransportError
 import io.github.embeddedpro.pendulum.protocol.Coded
 import io.github.embeddedpro.pendulum.protocol.ModeCommand
 import io.github.embeddedpro.pendulum.protocol.RobotMode
 import io.github.embeddedpro.pendulum.session.CommandResult
+import io.github.embeddedpro.pendulum.shell.errorText
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -249,14 +249,3 @@ private fun outcomeText(outcome: Outcome): String {
             )
     }
 }
-
-@StringRes
-private fun errorText(error: TransportError): Int =
-    when (error) {
-        TransportError.TIMEOUT -> R.string.error_timeout
-        TransportError.DISCONNECTED -> R.string.error_disconnected
-        TransportError.NOT_FOUND -> R.string.error_not_found
-        TransportError.ENCRYPTION_FAILED -> R.string.error_encryption
-        TransportError.PAIRING_FAILED -> R.string.error_pairing
-        TransportError.OPERATION_FAILED -> R.string.error_operation
-    }
