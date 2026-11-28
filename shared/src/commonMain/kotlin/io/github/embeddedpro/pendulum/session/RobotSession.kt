@@ -9,11 +9,13 @@ import io.github.embeddedpro.pendulum.protocol.Coded
 import io.github.embeddedpro.pendulum.protocol.CommandOutcome
 import io.github.embeddedpro.pendulum.protocol.ModeCommand
 import io.github.embeddedpro.pendulum.protocol.ModeState
+import io.github.embeddedpro.pendulum.protocol.MotionCommand
 import io.github.embeddedpro.pendulum.protocol.ProtocolFeature
 import io.github.embeddedpro.pendulum.protocol.RobotService
 import io.github.embeddedpro.pendulum.protocol.TelemetrySample
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -30,23 +32,63 @@ private val MODE = CharacteristicId(RobotService.service, RobotService.mode)
 private val TELEMETRY = CharacteristicId(RobotService.service, RobotService.telemetry)
 private const val READ_BACK_INTERVAL_MS = 50L
 private const val READ_BACK_ATTEMPTS = 4
+private const val BACKGROUND_LINK_MS = 60_000L
 
 /**
- * The robot as the user interface sees it; see the robot session design. Following the link runs in
- * [scope], which must run on one thread. Commands may be called from any thread.
+ * The robot as the user interface sees it; see the robot session design. Following the link and
+ * driving run in [scope], which must run on one thread; call the driving and lifecycle functions from
+ * that thread. Commands may be called from any thread.
  */
 class RobotSession(
     private val link: RobotLink,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
 ) {
     private val mutableState = MutableStateFlow(SessionState(link = link.state.value))
     private var modeNotifications = 0
     private val commandInFlight = Mutex()
+    private val driver = Driver(link, scope)
+    private var foreground = true
+    private var backgroundTimer: Job? = null
 
     val state: StateFlow<SessionState> = mutableState.asStateFlow()
 
     init {
         scope.launch { link.state.collectLatest(::follow) }
+    }
+
+    /**
+     * Drives with [velocity] in m/s and [yawRate] in rad/s from the next tick, at 20 Hz. Ignored in the
+     * background, when motion is not usable, or when a setpoint is outside the robot's range.
+     */
+    fun drive(
+        velocity: Float,
+        yawRate: Float,
+    ) {
+        if (foreground && ProtocolFeature.MOTION in mutableState.value.features) {
+            driver.drive(MotionCommand(velocity, yawRate))
+        }
+    }
+
+    /** The operator let go: ramp the setpoints to zero at the robot's decay rate, then send nothing. */
+    fun release() = driver.release()
+
+    /** The app left the foreground: stop driving now, and end the link after 60 s. */
+    fun onBackground() {
+        foreground = false
+        driver.stop()
+        backgroundTimer?.cancel()
+        backgroundTimer =
+            scope.launch {
+                delay(BACKGROUND_LINK_MS)
+                link.disconnect()
+            }
+    }
+
+    /** The app returned: keep the link. Driving needs a new touch. */
+    fun onForeground() {
+        foreground = true
+        backgroundTimer?.cancel()
+        backgroundTimer = null
     }
 
     /**
@@ -99,7 +141,7 @@ class RobotSession(
                 SessionState(link = linkState, droppedFrames = previous.droppedFrames)
             }
         }
-        if (linkState !is LinkState.Ready) return
+        if (linkState !is LinkState.Ready) return driver.stop()
         coroutineScope {
             if (ProtocolFeature.TELEMETRY in features) launch { followTelemetry() }
             if (ProtocolFeature.MODE in features) followMode()
