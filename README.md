@@ -14,6 +14,7 @@ Kotlin Multiplatform. Android (Jetpack Compose) is the first target. The `shared
 | `documentation/` | `architecture/`, `design/`, `theory/`, `verification_and_validation/`, `templates/` |
 | `gradle/`        | Version catalog (`libs.versions.toml`) and the Gradle wrapper  |
 | `AGENTS.md`      | Rules for people and AI agents                                 |
+| `.devcontainer/` | Development container: JDK 21 and the Android SDK              |
 
 Architecture: [documentation/architecture/system.md](documentation/architecture/system.md).
 The BLE wire format belongs to the firmware:
@@ -22,6 +23,11 @@ The BLE wire format belongs to the firmware:
 ## Build
 
 Prerequisites: JDK 21 and the Android SDK. Android Studio provides both.
+Or open the repository in the dev container (VS Code: *Dev Containers: Reopen in Container*).
+
+The container has no emulator and no USB access. To run the app on a phone from the container,
+enable *Wireless debugging* on the phone, then run `adb pair <ip>:<port>` and `adb connect <ip>:<port>`.
+iOS builds need macOS and Xcode; they do not run in the container.
 
 ```bash
 ./gradlew build                          # compile, unit tests, ktlint, Android lint
@@ -39,7 +45,6 @@ Prerequisites: JDK 21 and the Android SDK. Android Studio provides both.
 | Linting & Formatting       | push, pull request | MegaLinter on YAML, Markdown, JSON, XML, actions          |
 | Static Analysis            | push, pull request | SonarCloud with Kover coverage                            |
 | Documentation Validation   | documentation      | Front matter and structure of documents                   |
-| Agent Rules                | pull request       | Shared sections of `AGENTS.md`                            |
 | Create Release             | push to `main`     | release-please; on release: signed build, Google Play     |
 
 Use Conventional Commits (`feat:`, `fix:`, `feat!:`). release-please opens a release PR. Merging it tags the release.
