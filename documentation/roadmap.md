@@ -2,7 +2,7 @@
 title: "Roadmap"
 type: roadmap
 status: draft
-version: 0.1.0
+version: 0.2.0
 component: "system"
 date: 2026-11-28
 ---
@@ -12,7 +12,7 @@ date: 2026-11-28
 | Title     | Roadmap    |
 | Type      | roadmap    |
 | Status    | draft      |
-| Version   | 0.1.0      |
+| Version   | 0.2.0      |
 | Component | system     |
 | Date      | 2026-11-28 |
 
@@ -68,33 +68,36 @@ Every layer above the transport is tested on the host against the fake transport
 Pure functions in `commonMain`. No BLE, no coroutines. Wire format:
 [BLE Service Design](https://github.com/embedded-pro/e-inverted-pendulum/blob/main/documentation/design/ble-service.md).
 
-| Step | Change                                                                           | Exit condition                                    |
-|------|----------------------------------------------------------------------------------|---------------------------------------------------|
-| 2.1  | Design document `design/protocol-codec.md`                                       | Approved                                          |
-| 2.2  | Little-endian float32 reader and writer; motion command encoder with range check | Encode tests at −1, 0, +1 m/s and ±1.6 rad/s      |
-| 2.3  | Mode: command byte encoder; mode, cause, last command and outcome decoder        | Decode test for every code in the firmware tables |
-| 2.4  | Telemetry decoder: six float32 values, mode and cause                            | Decode test against a captured 26-byte frame      |
-| 2.5  | Tuning: four request encoders; responses with status, names and ranges           | Tests for each status, including MTU too small    |
-| 2.6  | Calibration: eight request encoders; read-all decoder (27 bytes)                 | Tests for each status and each signed axis        |
+| Step | Change                                                                              | Exit condition                                    |
+|------|-------------------------------------------------------------------------------------|---------------------------------------------------|
+| 2.1  | Design document `design/protocol-codec.md`                                          | Approved                                          |
+| 2.2  | Little-endian float32 reader and writer; motion command encoder with range check    | Encode tests at −1, 0, +1 m/s and ±1.6 rad/s      |
+| 2.3  | Mode: command byte encoder; mode, cause, last command and outcome decoder           | Decode test for every code in the firmware tables |
+| 2.4  | Telemetry decoder: six float32 values, mode and cause                               | Decode test against a captured 26-byte frame      |
+| 2.5  | Tuning: four request encoders; responses with status, names and ranges              | Tests for each status, including MTU too small    |
+| 2.6  | Calibration: eight request encoders; read-all decoder (27 bytes)                    | Tests for each status and each signed axis        |
+| 2.7  | Protocol version check and feature availability from the Device Information service | Test for each row of the compatibility table      |
 
 A short or malformed frame decodes to an error value, never to an exception.
 
 ## M3 — BLE link
 
-| Step | Change                                                                                 | Exit condition                                        |
-|------|----------------------------------------------------------------------------------------|-------------------------------------------------------|
-| 3.1  | Design document `design/link-manager.md`: states, reconnect, MTU and pairing rules     | Approved                                              |
-| 3.2  | Transport interface in `commonMain` and a fake transport for tests                     | Fake replays scripted notifications and failures      |
-| 3.3  | Link manager state machine on the fake: scan by service, connect, pair, MTU, reconnect | Host tests for every state transition                 |
-| 3.4  | Kable transport; Android bonding and permission hooks in `androidMain`                 | Connects to the robot; MTU ≥ 33 bytes reported        |
-| 3.5  | Request queue for tuning and calibration: one request at a time, timeout, no retry     | Host test: a second request waits for the first reply |
+| Step | Change                                                                                     | Exit condition                                        |
+|------|--------------------------------------------------------------------------------------------|-------------------------------------------------------|
+| 3.1  | Design document `design/link-manager.md`: states, reconnect, MTU and pairing rules         | Approved                                              |
+| 3.2  | Transport interface in `commonMain` and a fake transport for tests                         | Fake replays scripted notifications and failures      |
+| 3.3  | Link manager state machine on the fake: scan, connect, version check, pair, MTU, reconnect | Host tests for every state transition                 |
+| 3.4  | Kable transport; Android bonding and permission hooks in `androidMain`                     | Connects to the robot; MTU ≥ 33 bytes reported        |
+| 3.5  | Request queue for tuning and calibration: one request at a time, timeout, no retry         | Host test: a second request waits for the first reply |
 
 ```mermaid
 stateDiagram-v2
     [*] --> Idle
     Idle --> Scanning : Scan
     Scanning --> Connecting : Robot chosen
-    Connecting --> Pairing : Connected
+    Connecting --> Checking : Connected
+    Checking --> Pairing : Compatible
+    Checking --> Idle : Incompatible
     Pairing --> Negotiating : Encrypted
     Negotiating --> Ready : MTU agreed
     Ready --> Reconnecting : Link lost
@@ -158,9 +161,9 @@ Later. Needs macOS: `iosMain` bonding hooks, an Xcode project, a SwiftUI app on 
 
 ## Constraints
 
-- The wire format has no protocol version. A firmware change can break the app without a visible error.
-  Proposal: the firmware adds the standard Device Information service with its firmware revision.
-  The app then refuses an unknown major version. This is a firmware change; open an issue there first.
+- The robot must publish its protocol version in the Device Information service
+  ([protocol codec](design/protocol-codec.md), Part E). This is a firmware change, needed before step 3.4:
+  [e-inverted-pendulum#104](https://github.com/embedded-pro/e-inverted-pendulum/issues/104).
 - A new personal Play developer account must run a closed test before production.
   Until then, the release workflow's production upload fails.
 - Commanding characteristics need an encrypted link. Android shows its own pairing dialog on the first
