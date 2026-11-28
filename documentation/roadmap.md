@@ -2,7 +2,7 @@
 title: "Roadmap"
 type: roadmap
 status: draft
-version: 0.3.0
+version: 0.4.0
 component: "system"
 date: 2026-11-28
 ---
@@ -12,7 +12,7 @@ date: 2026-11-28
 | Title     | Roadmap    |
 | Type      | roadmap    |
 | Status    | draft      |
-| Version   | 0.3.0      |
+| Version   | 0.4.0      |
 | Component | system     |
 | Date      | 2026-11-28 |
 
@@ -28,7 +28,7 @@ date: 2026-11-28
 | M1 | Scaffold       | done    | Build, CI, release workflow, dev container, agent rules     |
 | M2 | Protocol codec | done    | Every characteristic encoded and decoded in `shared/`       |
 | M3 | BLE link       | current | Scan, connect, pair, MTU and reconnect behind one interface |
-| M4 | Robot session  | planned | Mode, telemetry, motion, tuning and calibration as flows    |
+| M4 | Robot session  | current | Mode, telemetry, motion, tuning and calibration as flows    |
 | M5 | Android UI     | planned | The five mockup screens on a real robot                     |
 | M6 | First release  | planned | v0.1.0 on Google Play                                       |
 | M7 | iOS app        | later   | SwiftUI app on the same `shared/` module                    |
@@ -82,14 +82,14 @@ A short or malformed frame decodes to an error value, never to an exception.
 
 ## M3 — BLE link
 
-| Step | Change                                                                                     | Exit condition                                         |
-|------|--------------------------------------------------------------------------------------------|--------------------------------------------------------|
-| 3.1  | Design document `design/link-manager.md`: states, reconnect, MTU and pairing rules         | Approved                                               |
-| 3.2  | Transport interface in `commonMain` and a fake transport for tests                         | Fake replays scripted notifications and failures       |
-| 3.3  | Link manager state machine on the fake: scan, connect, version check, pair, MTU, reconnect | Host tests for every state transition                  |
-| 3.3b | Link manager data path: notifications, writes, latest-value-wins motion                    | Host test: a newer motion value replaces a waiting one |
-| 3.4  | Kable transport; Android bonding and permission hooks in `androidMain`                     | Connects to the robot; MTU ≥ 33 bytes reported         |
-| 3.5  | Request queue for tuning and calibration: one request at a time, timeout, no retry         | Host test: a second request waits for the first reply  |
+| Step | Change                                                                                                  | Exit condition                                         |
+|------|---------------------------------------------------------------------------------------------------------|--------------------------------------------------------|
+| 3.1  | Design document `design/link-manager.md`: states, reconnect, MTU and pairing rules                      | Approved                                               |
+| 3.2  | Transport interface in `commonMain` and a fake transport for tests                                      | Fake replays scripted notifications and failures       |
+| 3.3  | Link manager state machine on the fake: scan, connect, version check, pair, MTU, reconnect              | Host tests for every state transition                  |
+| 3.3b | Link manager data path: notifications, writes, latest-value-wins motion                                 | Host test: a newer motion value replaces a waiting one |
+| 3.4  | Kable transport; Android bonding and permission hooks in `androidMain`. Deferred until on-robot testing | Connects to the robot; MTU ≥ 33 bytes reported         |
+| 3.5  | Request queue for tuning and calibration: one request at a time, timeout, no retry                      | Host test: a second request waits for the first reply  |
 
 ```mermaid
 stateDiagram-v2
@@ -109,14 +109,14 @@ stateDiagram-v2
 
 ## M4 — Robot session
 
-| Step | Change                                                                                     | Exit condition                                        |
-|------|--------------------------------------------------------------------------------------------|-------------------------------------------------------|
-| 4.1  | Design document `design/robot-session.md`                                                  | Approved                                              |
-| 4.2  | Session state: mode, latched cause, link state and telemetry as `StateFlow`                | Host tests with the fake transport                    |
-| 4.3  | Mode commands with outcome: arm, disarm, clear fault, calibrate                            | A refused command reports `Refused`; no retry         |
-| 4.4  | Motion sender: 20 Hz while the operator drives; one zero setpoint on release; then silence | Virtual-time test of rate, release and link loss      |
-| 4.5  | Tuning service: strategy list, select, parameter descriptor, write                         | Write outside the range is rejected before it is sent |
-| 4.6  | Calibration service: read all, set each value or group, capture upright                    | A refused change while armed reports the status       |
+| Step | Change                                                                                | Exit condition                                        |
+|------|---------------------------------------------------------------------------------------|-------------------------------------------------------|
+| 4.1  | Design document `design/robot-session.md`                                             | Approved                                              |
+| 4.2  | Session state: mode, latched cause, link state and telemetry as `StateFlow`           | Host tests with the fake transport                    |
+| 4.3  | Mode commands with outcome: arm, disarm, clear fault, calibrate                       | A refused command reports `Refused`; no retry         |
+| 4.4  | Motion sender: 20 Hz while the operator drives; ramp to zero on release; then silence | Virtual-time test of rate, ramp and link loss         |
+| 4.5  | Tuning service: strategy list, select, parameter descriptor, write                    | Write outside the range is rejected before it is sent |
+| 4.6  | Calibration service: read all, set each value or group, capture upright               | A refused change while armed reports the status       |
 
 ## M5 — Android UI
 
