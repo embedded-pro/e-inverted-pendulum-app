@@ -2,9 +2,9 @@
 title: "Roadmap"
 type: roadmap
 status: draft
-version: 0.5.0
+version: 0.6.0
 component: "system"
-date: 2026-11-28
+date: 2026-11-29
 ---
 
 | Field     | Value      |
@@ -12,9 +12,9 @@ date: 2026-11-28
 | Title     | Roadmap    |
 | Type      | roadmap    |
 | Status    | draft      |
-| Version   | 0.5.0      |
+| Version   | 0.6.0      |
 | Component | system     |
-| Date      | 2026-11-28 |
+| Date      | 2026-11-29 |
 
 > The path from the scaffold to an operator app on Google Play. One step is one pull request.
 > Each step builds and passes its tests alone. Update this page when a step changes state.
@@ -29,8 +29,8 @@ date: 2026-11-28
 | M2 | Protocol codec | done    | Every characteristic encoded and decoded in `shared/`       |
 | M3 | BLE link       | current | Scan, connect, pair, MTU and reconnect behind one interface |
 | M4 | Robot session  | done    | Mode, telemetry, motion, tuning and calibration as flows    |
-| M5 | Android UI     | current | The five mockup screens on a real robot                     |
-| M6 | First release  | planned | v0.1.0 on Google Play                                       |
+| M5 | Android UI     | done    | The five mockup screens, usable with the demo robot         |
+| M6 | First release  | current | v0.1.0 on Google Play                                       |
 | M7 | iOS app        | later   | SwiftUI app on the same `shared/` module                    |
 
 ```mermaid
