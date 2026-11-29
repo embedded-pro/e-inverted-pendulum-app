@@ -45,7 +45,12 @@ fun CalibrationScreen(
             )
         }
         if (state.recalibrate) RecalibrateBanner(enabled = !state.armed, actions::onCalibrate)
-        state.message?.let { Text(reasonText(it), color = MaterialTheme.colorScheme.error) }
+        state.message?.let {
+            Text(
+                stringResource(R.string.calibration_change_failed, reasonText(it)),
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         state.calibrateResult?.let { Text(calibrateText(it), color = MaterialTheme.colorScheme.error) }
         when (val phase = state.phase) {
             CalibrationPhase.NotUsable -> Text(stringResource(R.string.calibration_not_usable))
@@ -129,7 +134,7 @@ internal fun LabelledRow(
 private fun reasonText(result: CalibrationResult.NotDone): String =
     when (result) {
         is CalibrationResult.Refused -> stringResource(refusalText(result.status))
-        CalibrationResult.NotUsable -> stringResource(R.string.calibration_not_usable)
+        CalibrationResult.NotUsable -> stringResource(R.string.calibration_reason_not_usable)
         is CalibrationResult.Rejected -> stringResource(R.string.calibration_rejected)
         is CalibrationResult.Failed -> stringResource(errorText(result.error))
         is CalibrationResult.Malformed -> stringResource(R.string.reason_malformed)

@@ -2,7 +2,7 @@
 title: "On-Robot Test Plan"
 type: test-plan
 status: draft
-version: 0.1.0
+version: 0.1.1
 date: 2026-11-29
 ---
 
@@ -11,13 +11,13 @@ date: 2026-11-29
 | Title   | On-Robot Test Plan |
 | Type    | test-plan          |
 | Status  | draft              |
-| Version | 0.1.0              |
+| Version | 0.1.1              |
 | Date    | 2026-11-29         |
 
 > The checks that the app must pass on a real robot before the first release ([roadmap](../roadmap.md),
-> step 6.2). The host tests cover the logic with the fake and demo transports. This plan covers what
-> only a phone and a robot can show: the platform's Bluetooth, permissions and dialogs, the robot's
-> real answers, and what the operator sees and feels.
+> step 6.2). The host tests cover the logic with the fake and demo transports, and what each screen
+> shows for a given state. This plan covers what only a phone and a robot can show: the platform's
+> Bluetooth, permissions and dialogs, the robot's real answers, and what the operator sees and feels.
 
 ---
 
