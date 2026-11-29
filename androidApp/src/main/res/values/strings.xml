@@ -148,4 +148,6 @@
     <string name="cause_loop">the control loop stalled.</string>
     <string name="cause_self_test">the self-test failed at start-up.</string>
     <string name="cause_calibration">calibration failed, or the robot moved during it.</string>
+    <string name="banner_failure_no_answer">the robot did not answer. Move closer and scan again.</string>
+    <string name="banner_failure_pairing">pairing did not finish. Scan and try again.</string>
 </resources>

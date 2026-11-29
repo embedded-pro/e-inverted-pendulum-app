@@ -26,6 +26,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private const val ADDRESS = "02:00:00:00:00:01"
 private val READY = LinkState.Ready(ADDRESS, DeviceInformation("1.0", null, null, null), 247)
@@ -78,6 +79,32 @@ class BannerViewModelTest {
     }
 
     private fun TestScope.viewModel() = BannerViewModel(port).also { runCurrent() }
+
+    /** The order the link manager uses: ready, link lost, a rebuild, then [end]. */
+    private fun TestScope.lostThen(end: LinkState) {
+        listOf(
+            READY,
+            LinkState.Reconnecting(ADDRESS, 1),
+            LinkState.Connecting(ADDRESS),
+            LinkState.Checking(ADDRESS),
+            end,
+        ).forEach {
+            link(it)
+            runCurrent()
+        }
+    }
+
+    private fun TestScope.faultCleared() {
+        mode(
+            ModeState(
+                Coded.Known(RobotMode.IDLE),
+                Coded.Known(FaultCause.NONE),
+                null,
+                Coded.Known(CommandOutcome.NONE_YET),
+            ),
+        )
+        runCurrent()
+    }
 
     @Test
     fun noBannerWhenAllIsWell() =
@@ -207,10 +234,9 @@ class BannerViewModelTest {
             viewModel.onClearFault()
             runCurrent()
 
-            assertEquals(
-                true,
+            assertTrue(
                 viewModel.state.value.fault
-                    ?.clearing,
+                    ?.clearing == true,
             )
         }
 
@@ -260,15 +286,10 @@ class BannerViewModelTest {
     @Test
     fun failedReconnectionIsShown() =
         runTest(dispatcher) {
-            val failure = LinkFailure.ConnectFailed(TransportError.TIMEOUT)
+            val failure = LinkFailure.PairingFailed
             val viewModel = viewModel()
-            link(READY)
-            runCurrent()
-            link(LinkState.Reconnecting(ADDRESS, attempt = 1))
-            runCurrent()
 
-            link(LinkState.Idle(failure))
-            runCurrent()
+            lostThen(LinkState.Idle(failure))
 
             assertEquals(LinkBanner.Ended(failure), viewModel.state.value.link)
         }
@@ -277,10 +298,7 @@ class BannerViewModelTest {
     fun endedBannerGoesAtTheNextScan() =
         runTest(dispatcher) {
             val viewModel = viewModel()
-            link(READY)
-            runCurrent()
-            link(LinkState.Idle(LinkFailure.PairingFailed))
-            runCurrent()
+            lostThen(LinkState.Idle(LinkFailure.PairingFailed))
 
             link(LinkState.Scanning)
             runCurrent()
@@ -324,5 +342,128 @@ class BannerViewModelTest {
             viewModel.onStopReconnecting()
 
             assertEquals(1, port.stops)
+        }
+
+    @Test
+    fun endedBannerGoesWhenTheOperatorStartsALink() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            lostThen(LinkState.Idle(LinkFailure.PairingFailed))
+
+            link(LinkState.Connecting(ADDRESS))
+            runCurrent()
+
+            assertNull(viewModel.state.value.link)
+        }
+
+    @Test
+    fun newLinkFromReadyThatFailsShowsNoBanner() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            link(READY)
+            runCurrent()
+            link(LinkState.Connecting("02:00:00:00:00:02"))
+            runCurrent()
+
+            link(LinkState.Idle(LinkFailure.PairingFailed))
+            runCurrent()
+
+            assertNull(viewModel.state.value.link)
+        }
+
+    @Test
+    fun clearReplyAfterTheFaultEndedIsDropped() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            port.clearGate = gate
+            port.clearResult = CommandResult.Refused
+            val viewModel = viewModel()
+            mode(fault(FaultCause.FALL.code))
+            runCurrent()
+            viewModel.onClearFault()
+            runCurrent()
+            faultCleared()
+
+            gate.complete(Unit)
+            runCurrent()
+            mode(fault(FaultCause.LOOP_STALLED.code))
+            runCurrent()
+
+            assertNull(
+                viewModel.state.value.fault
+                    ?.result,
+            )
+        }
+
+    @Test
+    fun newFaultStartsWithoutTheEarlierResult() =
+        runTest(dispatcher) {
+            port.clearResult = CommandResult.Refused
+            val viewModel = viewModel()
+            mode(fault(FaultCause.FALL.code))
+            runCurrent()
+            viewModel.onClearFault()
+            runCurrent()
+            faultCleared()
+
+            mode(fault(FaultCause.LOOP_STALLED.code))
+            runCurrent()
+
+            assertNull(
+                viewModel.state.value.fault
+                    ?.result,
+            )
+        }
+
+    @Test
+    fun acceptedClearShowsNoResult() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            mode(fault(FaultCause.FALL.code))
+            runCurrent()
+
+            viewModel.onClearFault()
+            runCurrent()
+
+            assertNull(
+                viewModel.state.value.fault
+                    ?.result,
+            )
+        }
+
+    @Test
+    fun failedClearIsShown() =
+        runTest(dispatcher) {
+            port.clearResult = CommandResult.Failed(TransportError.DISCONNECTED)
+            val viewModel = viewModel()
+            mode(fault(FaultCause.FALL.code))
+            runCurrent()
+
+            viewModel.onClearFault()
+            runCurrent()
+
+            assertEquals(
+                CommandResult.Failed(TransportError.DISCONNECTED),
+                viewModel.state.value.fault
+                    ?.result,
+            )
+        }
+
+    @Test
+    fun faultBannerStaysWhileReconnecting() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            link(READY)
+            mode(fault(FaultCause.FALL.code))
+            runCurrent()
+
+            link(LinkState.Reconnecting(ADDRESS, 1))
+            runCurrent()
+
+            assertEquals(
+                Coded.Known(FaultCause.FALL),
+                viewModel.state.value.fault
+                    ?.cause,
+            )
         }
 }

@@ -2,7 +2,7 @@
 title: "Fault and Link States Design"
 type: design
 status: draft
-version: 0.1.0
+version: 0.1.1
 component: "fault-and-link-states"
 date: 2026-11-29
 ---
@@ -12,7 +12,7 @@ date: 2026-11-29
 | Title     | Fault and Link States Design |
 | Type      | design                       |
 | Status    | draft                        |
-| Version   | 0.1.0                        |
+| Version   | 0.1.1                        |
 | Component | fault-and-link-states        |
 | Date      | 2026-11-29                   |
 
@@ -61,7 +61,8 @@ says that the robot keeps balancing in place. It has a *Stop* control, which end
 When the link becomes ready again, the banner goes and the screens load again as their own designs say.
 
 When a link that was ready ends in a failure, for example a reconnection that the version check
-refused, the banner says so and offers to open the connect screen. It stays until the next scan or link.
+refused, the banner says so and offers to open the connect screen. It stays until the next scan or
+link. A link the operator starts is a new link: its failure shows on the connect screen, not here.
 
 ### Part C — Where the banners show
 

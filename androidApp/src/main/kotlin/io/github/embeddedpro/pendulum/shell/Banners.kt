@@ -14,6 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import io.github.embeddedpro.pendulum.R
 import io.github.embeddedpro.pendulum.link.LinkFailure
 import io.github.embeddedpro.pendulum.protocol.Coded
@@ -34,7 +37,12 @@ fun Banners(
     events: BannerEvents,
 ) {
     Column(
-        modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.gutter)),
+        modifier =
+            Modifier
+                .padding(
+                    horizontal = dimensionResource(R.dimen.gutter),
+                    vertical = dimensionResource(R.dimen.banner_gap),
+                ).semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.gap)),
     ) {
         state.fault?.let { FaultBannerView(it, events.onClearFault) }
@@ -119,7 +127,7 @@ private fun clearResultText(result: CommandResult): Int =
 @StringRes
 private fun failureText(failure: LinkFailure): Int =
     when (failure) {
-        is LinkFailure.ConnectFailed -> R.string.failure_no_answer
+        is LinkFailure.ConnectFailed -> R.string.banner_failure_no_answer
         is LinkFailure.Incompatible -> R.string.banner_failure_incompatible
-        LinkFailure.PairingFailed -> R.string.failure_pairing
+        LinkFailure.PairingFailed -> R.string.banner_failure_pairing
     }

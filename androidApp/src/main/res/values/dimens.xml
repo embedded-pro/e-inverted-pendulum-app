@@ -8,4 +8,5 @@
     <dimen name="arm_size">96dp</dimen>
     <dimen name="gauge_size">180dp</dimen>
     <dimen name="bar_height">12dp</dimen>
+    <dimen name="banner_gap">4dp</dimen>
 </resources>
