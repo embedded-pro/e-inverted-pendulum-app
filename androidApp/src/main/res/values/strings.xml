@@ -121,9 +121,11 @@
     <string name="calibration_track">Track in mm</string>
     <string name="calibration_gear_ratio">Gear ratio</string>
     <string name="calibration_rejected">the value cannot be sent, so nothing was sent</string>
-    <string name="calibration_refused_armed">The robot is armed. Disarm first.</string>
-    <string name="calibration_refused_loading">The robot is still loading its calibration. Try again.</string>
-    <string name="calibration_refused_invalid">The robot did not accept the value.</string>
+    <string name="calibration_refused_armed">the robot is armed, so disarm it first</string>
+    <string name="calibration_refused_loading">the robot is still loading its calibration, so try again</string>
+    <string name="calibration_refused_invalid">the robot did not accept the value</string>
+    <string name="calibration_reason_not_usable">calibration is not usable on this link</string>
+    <string name="calibration_change_failed">The change was not made: %1$s.</string>
     <string name="calibration_calibrate_refused">The robot refused Calibrate. It calibrates only when idle.</string>
     <string name="axis_plus_x">+x</string>
     <string name="axis_minus_x">−x</string>
