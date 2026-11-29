@@ -1,0 +1,31 @@
+Pendulum is the operator app for the e-inverted-pendulum, an open-source self-balancing robot.
+
+The app links to the robot over Bluetooth Low Energy. It needs no account and no internet connection.
+
+Drive
+• Arm the robot with a one-second hold, and disarm it with one tap.
+• Drive with a joystick: forward speed and turn rate, up to the robot's own limits.
+• When you let go, the robot slows to a stop smoothly.
+• See the pitch on a gauge, the speed, the turn rate and the effort of each motor.
+
+Tune
+• Choose the balance strategy, such as cascaded PID or LQR.
+• Change each parameter with a slider, inside the range the robot reports.
+• The screen always shows the value the robot holds.
+
+Calibrate
+• Set the sensor axis map, the stillness limit, the motor and encoder signs and the wheel geometry.
+• Capture the upright position with the robot held still.
+• After a change that needs it, the app asks you to run Calibrate.
+
+Stay informed
+• A banner on every screen shows a robot fault and its cause, with Clear fault.
+• If the link drops, the app reconnects and shows each attempt. The robot keeps balancing in place.
+
+The robot decides what is safe. The app shows every refusal and never retries a command by itself.
+
+No robot? Pick "Pendulum demo" on the Connect screen to try every screen with a simulated robot.
+
+The app and the robot firmware are open source:
+https://github.com/embedded-pro/e-inverted-pendulum-app
+https://github.com/embedded-pro/e-inverted-pendulum

@@ -13,6 +13,7 @@ Kotlin Multiplatform. Android (Jetpack Compose) is the first target. The `shared
 | `androidApp/`    | Android application: Compose UI and Android wiring                                  |
 | `documentation/` | `architecture/`, `design/`, `theory/`, `verification_and_validation/`, `templates/` |
 | `gradle/`        | Version catalog (`libs.versions.toml`) and the Gradle wrapper                       |
+| `store/play/`    | Google Play listing: texts, graphics, privacy policy and Console answers            |
 | `AGENTS.md`      | Rules for people and AI agents                                                      |
 | `.devcontainer/` | Development container: JDK 21 and the Android SDK                                   |
 
