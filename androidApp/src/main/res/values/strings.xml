@@ -131,4 +131,21 @@
     <string name="axis_minus_y">−y</string>
     <string name="axis_plus_z">+z</string>
     <string name="axis_minus_z">−z</string>
+    <string name="banner_fault">The robot is in fault: %1$s</string>
+    <string name="banner_fault_unknown">The robot is in fault: unknown cause, code %1$d.</string>
+    <string name="banner_clear_fault">Clear fault</string>
+    <string name="banner_clear_accepted">The fault was cleared.</string>
+    <string name="banner_clear_refused">The robot refused to clear the fault.</string>
+    <string name="banner_clear_unknown">Clear fault was sent; the robot did not report an outcome.</string>
+    <string name="banner_clear_not_usable">Clear fault is not usable on this link.</string>
+    <string name="banner_reconnecting">The link was lost. Reconnecting, attempt %1$d. The robot keeps balancing in place.</string>
+    <string name="banner_link_ended">The link ended: %1$s</string>
+    <string name="banner_failure_incompatible">the robot is no longer compatible with this app. See Connect.</string>
+    <string name="cause_none">no cause reported.</string>
+    <string name="cause_fall">the robot fell.</string>
+    <string name="cause_driver">a motor driver reported a fault.</string>
+    <string name="cause_estimate">the pitch estimate became invalid.</string>
+    <string name="cause_loop">the control loop stalled.</string>
+    <string name="cause_self_test">the self-test failed at start-up.</string>
+    <string name="cause_calibration">calibration failed, or the robot moved during it.</string>
 </resources>

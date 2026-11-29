@@ -1,5 +1,6 @@
 package io.github.embeddedpro.pendulum.shell
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -10,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -34,18 +36,40 @@ fun PendulumApp(graph: AppGraph) {
     val shell = viewModel { ShellViewModel(graph.session.state) }
     val link by shell.link.collectAsStateWithLifecycle()
     val navController = rememberNavController()
+    val banners = viewModel { BannerViewModel(graph.banners) }
+    val bannerState by banners.state.collectAsStateWithLifecycle()
+    val bannerEvents =
+        remember(banners, navController) {
+            BannerEvents(
+                banners::onClearFault,
+                banners::onStopReconnecting,
+            ) { navController.openDestination(Destination.CONNECT) }
+        }
     PendulumTheme {
         Scaffold(
             topBar = { LinkBar(link) },
             bottomBar = { DestinationBar(navController) },
         ) { padding ->
-            NavHost(navController, Destination.CONNECT.route, Modifier.padding(padding)) {
-                composable(Destination.CONNECT.route) { ConnectRoute(graph.radio, graph.connectLink) }
-                linkedScreen(Destination.DRIVE, shell.link, navController) { DriveRoute(graph.driveSession) }
-                linkedScreen(Destination.TUNING, shell.link, navController) { TuningRoute(graph.tuning) }
-                linkedScreen(Destination.CALIBRATION, shell.link, navController) { CalibrationRoute(graph.calibration) }
+            Column(Modifier.padding(padding)) {
+                Banners(bannerState, bannerEvents)
+                AppNavHost(graph, shell, navController, Modifier.weight(1.0f))
             }
         }
+    }
+}
+
+@Composable
+private fun AppNavHost(
+    graph: AppGraph,
+    shell: ShellViewModel,
+    navController: NavHostController,
+    modifier: Modifier,
+) {
+    NavHost(navController, Destination.CONNECT.route, modifier) {
+        composable(Destination.CONNECT.route) { ConnectRoute(graph.radio, graph.connectLink) }
+        linkedScreen(Destination.DRIVE, shell.link, navController) { DriveRoute(graph.driveSession) }
+        linkedScreen(Destination.TUNING, shell.link, navController) { TuningRoute(graph.tuning) }
+        linkedScreen(Destination.CALIBRATION, shell.link, navController) { CalibrationRoute(graph.calibration) }
     }
 }
 
