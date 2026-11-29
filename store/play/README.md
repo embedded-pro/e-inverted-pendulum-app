@@ -5,9 +5,9 @@ workflow uploads the app bundle only; the listing is entered once in the Console
 
 | Console page                     | Source in this folder                                                      |
 |----------------------------------|----------------------------------------------------------------------------|
-| Store listing: app name          | [listing/en-US/title.txt](listing/en-US/title.txt)                         |
-| Store listing: short text        | [listing/en-US/short_description.txt](listing/en-US/short_description.txt) |
-| Store listing: full text         | [listing/en-US/full_description.txt](listing/en-US/full_description.txt)   |
+| Store listing: app name          | [listing/en-us/title.txt](listing/en-us/title.txt)                         |
+| Store listing: short text        | [listing/en-us/short_description.txt](listing/en-us/short_description.txt) |
+| Store listing: full text         | [listing/en-us/full_description.txt](listing/en-us/full_description.txt)   |
 | Store listing: app icon          | [graphics/icon-512.png](graphics/icon-512.png), 512 × 512                  |
 | Store listing: feature graphic   | [graphics/feature-graphic.png](graphics/feature-graphic.png), 1024 × 500   |
 | Store listing: phone screenshots | Not here: capture them on a phone, see below                               |
