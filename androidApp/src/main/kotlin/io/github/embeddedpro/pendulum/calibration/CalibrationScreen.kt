@@ -20,6 +20,7 @@ import io.github.embeddedpro.pendulum.R
 import io.github.embeddedpro.pendulum.protocol.CalibrationStatus
 import io.github.embeddedpro.pendulum.protocol.Coded
 import io.github.embeddedpro.pendulum.session.CalibrationResult
+import io.github.embeddedpro.pendulum.session.CommandResult
 import io.github.embeddedpro.pendulum.shell.errorText
 
 @Composable
@@ -45,6 +46,7 @@ fun CalibrationScreen(
         }
         if (state.recalibrate) RecalibrateBanner(enabled = !state.armed, actions::onCalibrate)
         state.message?.let { Text(reasonText(it), color = MaterialTheme.colorScheme.error) }
+        state.calibrateResult?.let { Text(calibrateText(it), color = MaterialTheme.colorScheme.error) }
         when (val phase = state.phase) {
             CalibrationPhase.NotUsable -> Text(stringResource(R.string.calibration_not_usable))
             CalibrationPhase.Loading -> Text(stringResource(R.string.calibration_loading))
@@ -133,6 +135,23 @@ private fun reasonText(result: CalibrationResult.NotDone): String =
         is CalibrationResult.Malformed -> stringResource(R.string.reason_malformed)
         is CalibrationResult.AcceptedUnread -> reasonText(result.read)
     }
+
+@Composable
+private fun calibrateText(result: CommandResult): String {
+    val command = stringResource(R.string.calibration_calibrate)
+    return when (result) {
+        CommandResult.Accepted -> stringResource(R.string.outcome_accepted, command)
+        CommandResult.Refused -> stringResource(R.string.calibration_calibrate_refused)
+        CommandResult.Unknown -> stringResource(R.string.outcome_unknown, command)
+        CommandResult.NotUsable -> stringResource(R.string.outcome_not_usable, command)
+        is CommandResult.Failed ->
+            stringResource(
+                R.string.outcome_failed,
+                command,
+                stringResource(errorText(result.error)),
+            )
+    }
+}
 
 private fun refusalText(status: Coded<CalibrationStatus>): Int =
     when (status) {

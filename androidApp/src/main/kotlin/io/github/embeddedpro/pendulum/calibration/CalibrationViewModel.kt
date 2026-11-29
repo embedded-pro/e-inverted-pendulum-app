@@ -75,6 +75,7 @@ private data class Local(
     val message: CalibrationResult.NotDone? = null,
     val recalibrate: Boolean = false,
     val sawCalibrating: Boolean = false,
+    val calibrateResult: CommandResult? = null,
 )
 
 /**
@@ -148,7 +149,12 @@ class CalibrationViewModel(
     /** Sends calibrate; ignored while armed or while one is in flight. */
     override fun onCalibrate() {
         if (state.value.armed || calibrating?.isActive == true) return
-        calibrating = viewModelScope.launch(work) { calibration.calibrate() }
+        local.update { it.copy(calibrateResult = null) }
+        calibrating =
+            viewModelScope.launch(work) {
+                val result = calibration.calibrate()
+                if (result != CommandResult.Accepted) local.update { it.copy(calibrateResult = result) }
+            }
     }
 
     private fun send(change: CalibrationChange) {
@@ -164,30 +170,39 @@ class CalibrationViewModel(
     ) {
         val accepted = result is CalibrationResult.Done || result is CalibrationResult.AcceptedUnread
         val clearsBias = change is CalibrationChange.Axes || change is CalibrationChange.Stillness
-        if (accepted && clearsBias) local.update { it.copy(recalibrate = true, sawCalibrating = false) }
+        if (accepted && clearsBias) {
+            local.update { it.copy(recalibrate = true, sawCalibrating = isCalibrating(calibration.state.value)) }
+        }
         when (result) {
-            is CalibrationResult.Done -> setPhase(CalibrationPhase.Shown(result.value, Drafts.of(result.value)))
+            is CalibrationResult.Done -> shown(change, result.value)
             is CalibrationResult.AcceptedUnread -> setPhase(CalibrationPhase.Failed(result))
             is CalibrationResult.NotDone -> refused(result)
         }
     }
 
+    private fun shown(
+        change: CalibrationChange,
+        values: CalibrationValues,
+    ) = local.update { current ->
+        val shown = current.phase as? CalibrationPhase.Shown ?: return@update current
+        current.copy(phase = CalibrationPhase.Shown(values, shown.drafts.after(change, values)))
+    }
+
+    /** The robot did not take the change: keep what the operator typed, and show why. */
     private fun refused(result: CalibrationResult.NotDone) =
         local.update { current ->
             val shown = current.phase as? CalibrationPhase.Shown ?: return@update current
-            current.copy(phase = CalibrationPhase.Shown(shown.values, Drafts.of(shown.values)), message = result)
+            current.copy(phase = shown.copy(changing = false), message = result)
         }
 
     private fun followMode(mode: Coded<RobotMode>?) =
         local.update { current ->
+            val calibratingNow = mode == Coded.Known(RobotMode.CALIBRATING)
+            val doneCalibrating = mode == Coded.Known(RobotMode.IDLE) && current.sawCalibrating
             when {
                 !current.recalibrate -> current
-                mode == Coded.Known(RobotMode.CALIBRATING) -> current.copy(sawCalibrating = true)
-                mode ==
-                    Coded.Known(
-                        RobotMode.IDLE,
-                    ) &&
-                    current.sawCalibrating -> current.copy(recalibrate = false, sawCalibrating = false)
+                calibratingNow -> current.copy(sawCalibrating = true)
+                doneCalibrating -> current.copy(recalibrate = false, sawCalibrating = false)
                 else -> current
             }
         }
@@ -225,7 +240,15 @@ class CalibrationViewModel(
 private fun stateOf(
     session: SessionState,
     local: Local,
-) = CalibrationState(local.phase, session.mode?.mode == Coded.Known(RobotMode.ARMED), local.message, local.recalibrate)
+) = CalibrationState(
+    phase = local.phase,
+    armed = session.mode?.mode == Coded.Known(RobotMode.ARMED),
+    message = local.message,
+    recalibrate = local.recalibrate,
+    calibrateResult = local.calibrateResult,
+)
+
+private fun isCalibrating(session: SessionState): Boolean = session.mode?.mode == Coded.Known(RobotMode.CALIBRATING)
 
 private fun canCalibrate(session: SessionState): Boolean =
     session.link is LinkState.Ready && ProtocolFeature.CALIBRATION in session.features

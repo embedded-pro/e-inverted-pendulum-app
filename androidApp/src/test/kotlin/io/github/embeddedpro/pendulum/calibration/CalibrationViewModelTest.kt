@@ -5,6 +5,7 @@ import io.github.embeddedpro.pendulum.link.TransportError
 import io.github.embeddedpro.pendulum.protocol.AxisMap
 import io.github.embeddedpro.pendulum.protocol.CalibrationStatus
 import io.github.embeddedpro.pendulum.protocol.CalibrationValues
+import io.github.embeddedpro.pendulum.protocol.CodecError
 import io.github.embeddedpro.pendulum.protocol.Coded
 import io.github.embeddedpro.pendulum.protocol.CommandOutcome
 import io.github.embeddedpro.pendulum.protocol.DeviceInformation
@@ -26,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -62,6 +64,8 @@ private class FakeCalibration : CalibrationPort {
     val changes = mutableListOf<CalibrationChange>()
     var reads = 0
     var calibrations = 0
+    var calibrateResult: CommandResult = CommandResult.Accepted
+    var calibrateGate: CompletableDeferred<Unit>? = null
 
     override suspend fun readAll() = readResult.also { reads++ }
 
@@ -71,7 +75,11 @@ private class FakeCalibration : CalibrationPort {
         return changeResult ?: CalibrationResult.Done(VALUES)
     }
 
-    override suspend fun calibrate(): CommandResult = CommandResult.Accepted.also { calibrations++ }
+    override suspend fun calibrate(): CommandResult {
+        calibrations++
+        calibrateGate?.await()
+        return calibrateResult
+    }
 }
 
 private fun mode(mode: RobotMode) =
@@ -103,7 +111,7 @@ class CalibrationViewModelTest {
 
     private fun shown(viewModel: CalibrationViewModel) = assertIs<CalibrationPhase.Shown>(viewModel.state.value.phase)
 
-    private fun kotlinx.coroutines.test.TestScope.loaded(robotMode: RobotMode = RobotMode.IDLE): CalibrationViewModel {
+    private fun TestScope.loaded(robotMode: RobotMode = RobotMode.IDLE): CalibrationViewModel {
         val viewModel = CalibrationViewModel(calibration)
         ready(robotMode)
         runCurrent()
@@ -295,7 +303,7 @@ class CalibrationViewModelTest {
         }
 
     @Test
-    fun refusedChangeResetsTheDrafts() =
+    fun refusedChangeKeepsTheDrafts() =
         runTest(dispatcher) {
             calibration.changeResult = CalibrationResult.Refused(Coded.Known(CalibrationStatus.INVALID_REQUEST))
             val viewModel = loaded()
@@ -304,7 +312,7 @@ class CalibrationViewModelTest {
             viewModel.onApplyStillness()
             runCurrent()
 
-            assertEquals("0.05", shown(viewModel).drafts.stillness)
+            assertEquals("9", shown(viewModel).drafts.stillness)
         }
 
     @Test
@@ -496,5 +504,143 @@ class CalibrationViewModelTest {
             runCurrent()
 
             assertNull(viewModel.state.value.message)
+        }
+
+    @Test
+    fun acceptedChangeKeepsTheOtherDrafts() =
+        runTest(dispatcher) {
+            val viewModel = loaded()
+            viewModel.onStillness("0.08")
+
+            viewModel.onMotorSign(WheelSide.LEFT, WheelSign.INVERTED)
+            runCurrent()
+
+            assertEquals("0.08", shown(viewModel).drafts.stillness)
+        }
+
+    @Test
+    fun rejectedChangeIsShown() =
+        runTest(dispatcher) {
+            val rejected = CalibrationResult.Rejected(CodecError.OUT_OF_RANGE)
+            calibration.changeResult = rejected
+            val viewModel = loaded()
+            viewModel.onAxes(SWAPPED)
+
+            viewModel.onApplyAxes()
+            runCurrent()
+
+            assertEquals(rejected, viewModel.state.value.message)
+        }
+
+    @Test
+    fun acceptedAxisMapWithAFailedReadStillAsksForCalibrate() =
+        runTest(dispatcher) {
+            calibration.changeResult =
+                CalibrationResult.AcceptedUnread(CalibrationResult.Failed(TransportError.TIMEOUT))
+            val viewModel = loaded()
+            viewModel.onAxes(SWAPPED)
+
+            viewModel.onApplyAxes()
+            runCurrent()
+
+            assertTrue(viewModel.state.value.recalibrate)
+        }
+
+    @Test
+    fun bannerStaysAfterLoadAgain() =
+        runTest(dispatcher) {
+            calibration.changeResult =
+                CalibrationResult.AcceptedUnread(CalibrationResult.Failed(TransportError.TIMEOUT))
+            val viewModel = loaded()
+            viewModel.onAxes(SWAPPED)
+            viewModel.onApplyAxes()
+            runCurrent()
+
+            viewModel.onLoadAgain()
+            runCurrent()
+
+            assertTrue(viewModel.state.value.recalibrate)
+        }
+
+    @Test
+    fun bannerClearsWhenTheRobotWasAlreadyCalibrating() =
+        runTest(dispatcher) {
+            val viewModel = loaded(RobotMode.CALIBRATING)
+            viewModel.onAxes(SWAPPED)
+            viewModel.onApplyAxes()
+            runCurrent()
+
+            ready(RobotMode.IDLE)
+            runCurrent()
+
+            assertFalse(viewModel.state.value.recalibrate)
+        }
+
+    @Test
+    fun refusedCalibrateIsShown() =
+        runTest(dispatcher) {
+            calibration.calibrateResult = CommandResult.Refused
+            val viewModel = loaded()
+
+            viewModel.onCalibrate()
+            runCurrent()
+
+            assertEquals(CommandResult.Refused, viewModel.state.value.calibrateResult)
+        }
+
+    @Test
+    fun acceptedCalibrateShowsNoResult() =
+        runTest(dispatcher) {
+            val viewModel = loaded()
+
+            viewModel.onCalibrate()
+            runCurrent()
+
+            assertNull(viewModel.state.value.calibrateResult)
+        }
+
+    @Test
+    fun secondCalibrateWhileOneIsInFlightIsIgnored() =
+        runTest(dispatcher) {
+            calibration.calibrateGate = CompletableDeferred()
+            val viewModel = loaded()
+            viewModel.onCalibrate()
+            runCurrent()
+
+            viewModel.onCalibrate()
+            runCurrent()
+
+            assertEquals(1, calibration.calibrations)
+        }
+
+    @Test
+    fun calibrateReplyAfterLinkLossIsIgnored() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            calibration.calibrateGate = gate
+            calibration.calibrateResult = CommandResult.Refused
+            val viewModel = loaded()
+            viewModel.onCalibrate()
+            runCurrent()
+
+            lose()
+            runCurrent()
+            gate.complete(Unit)
+            runCurrent()
+
+            assertNull(viewModel.state.value.calibrateResult)
+        }
+
+    @Test
+    fun loadAgainShowsTheNewValues() =
+        runTest(dispatcher) {
+            calibration.readResult = CalibrationResult.Failed(TransportError.TIMEOUT)
+            val viewModel = loaded()
+            calibration.readResult = CalibrationResult.Done(VALUES.copy(stillnessLimit = 0.07f))
+
+            viewModel.onLoadAgain()
+            runCurrent()
+
+            assertEquals(0.07f, shown(viewModel).values.stillnessLimit)
         }
 }

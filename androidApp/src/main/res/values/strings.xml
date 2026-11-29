@@ -124,4 +124,11 @@
     <string name="calibration_refused_armed">The robot is armed. Disarm first.</string>
     <string name="calibration_refused_loading">The robot is still loading its calibration. Try again.</string>
     <string name="calibration_refused_invalid">The robot did not accept the value.</string>
+    <string name="calibration_calibrate_refused">The robot refused Calibrate. It calibrates only when idle.</string>
+    <string name="axis_plus_x">+x</string>
+    <string name="axis_minus_x">−x</string>
+    <string name="axis_plus_y">+y</string>
+    <string name="axis_minus_y">−y</string>
+    <string name="axis_plus_z">+z</string>
+    <string name="axis_minus_z">−z</string>
 </resources>

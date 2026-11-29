@@ -6,6 +6,7 @@ import io.github.embeddedpro.pendulum.protocol.WheelGeometry
 import io.github.embeddedpro.pendulum.protocol.WheelSide
 import io.github.embeddedpro.pendulum.protocol.WheelSign
 import io.github.embeddedpro.pendulum.session.CalibrationResult
+import io.github.embeddedpro.pendulum.session.CommandResult
 import java.math.BigDecimal
 import java.math.MathContext
 import kotlin.math.abs
@@ -68,6 +69,25 @@ data class Drafts(
             return WheelGeometry(radius / MILLIMETRES_PER_METRE, track / MILLIMETRES_PER_METRE, gearRatio)
         }
 
+    /** These drafts after [change] was accepted: the sent group takes the robot's [values]; the rest is kept. */
+    fun after(
+        change: CalibrationChange,
+        values: CalibrationValues,
+    ): Drafts {
+        val robot = of(values)
+        return when (change) {
+            is CalibrationChange.Axes -> copy(axes = robot.axes)
+            is CalibrationChange.Stillness -> copy(stillness = robot.stillness)
+            is CalibrationChange.Geometry ->
+                copy(
+                    radiusMm = robot.radiusMm,
+                    trackMm = robot.trackMm,
+                    gearRatio = robot.gearRatio,
+                )
+            CalibrationChange.CaptureUpright, is CalibrationChange.MotorSign, is CalibrationChange.EncoderSign -> this
+        }
+    }
+
     fun with(
         field: GeometryField,
         text: String,
@@ -110,12 +130,16 @@ sealed interface CalibrationPhase {
     }
 }
 
-/** [message] is the last change that was not done; [recalibrate] asks for *Calibrate*. */
+/**
+ * [message] is the last change that was not done; [recalibrate] asks for *Calibrate*; [calibrateResult]
+ * is the outcome of the last *Calibrate* when the robot did not accept it.
+ */
 data class CalibrationState(
     val phase: CalibrationPhase,
     val armed: Boolean,
     val message: CalibrationResult.NotDone?,
     val recalibrate: Boolean,
+    val calibrateResult: CommandResult? = null,
 )
 
 /** [text] as a finite number; a comma counts as the decimal point. */

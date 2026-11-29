@@ -13,15 +13,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import io.github.embeddedpro.pendulum.R
 import io.github.embeddedpro.pendulum.protocol.SignedAxis
 import io.github.embeddedpro.pendulum.protocol.WheelSide
 import io.github.embeddedpro.pendulum.protocol.WheelSign
 import io.github.embeddedpro.pendulum.protocol.WheelValues
-import java.util.Locale
-import kotlin.math.abs
 
 private const val DEGREES_PER_RADIAN = (180.0 / Math.PI).toFloat()
 
@@ -114,6 +115,7 @@ private fun SignRow(
         checked = sign == WheelSign.INVERTED,
         onCheckedChange = { onSign(if (it) WheelSign.INVERTED else WheelSign.NORMAL) },
         enabled = enabled,
+        modifier = Modifier.semantics { contentDescription = label },
     )
 }
 
@@ -155,5 +157,15 @@ private fun NumberField(
     )
 }
 
+@Composable
 private fun axisText(axis: SignedAxis): String =
-    String.format(Locale.ROOT, "%s%s", if (axis.code > 0) "+" else "−", "xyz"[abs(axis.code) - 1])
+    stringResource(
+        when (axis) {
+            SignedAxis.PLUS_X -> R.string.axis_plus_x
+            SignedAxis.MINUS_X -> R.string.axis_minus_x
+            SignedAxis.PLUS_Y -> R.string.axis_plus_y
+            SignedAxis.MINUS_Y -> R.string.axis_minus_y
+            SignedAxis.PLUS_Z -> R.string.axis_plus_z
+            SignedAxis.MINUS_Z -> R.string.axis_minus_z
+        },
+    )
