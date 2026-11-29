@@ -38,4 +38,5 @@ class AppGraph(
     val driveSession: DriveSession = RobotDriveSession(session)
     val tuning: TuningPort = RobotTuning(session)
     val calibration: CalibrationPort = RobotCalibration(session)
+    val banners: BannerPort = RobotBanners(session, link)
 }

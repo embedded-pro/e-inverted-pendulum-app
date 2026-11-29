@@ -29,7 +29,7 @@ date: 2026-11-28
 | M2 | Protocol codec | done    | Every characteristic encoded and decoded in `shared/`       |
 | M3 | BLE link       | current | Scan, connect, pair, MTU and reconnect behind one interface |
 | M4 | Robot session  | done    | Mode, telemetry, motion, tuning and calibration as flows    |
-| M5 | Android UI     | planned | The five mockup screens on a real robot                     |
+| M5 | Android UI     | current | The five mockup screens on a real robot                     |
 | M6 | First release  | planned | v0.1.0 on Google Play                                       |
 | M7 | iOS app        | later   | SwiftUI app on the same `shared/` module                    |
 
