@@ -31,13 +31,3 @@ fun NeedsLinkScreen(
         Button(onClick = onOpenConnect) { Text(stringResource(R.string.open_connect)) }
     }
 }
-
-/** The title of a screen whose content comes in a later step. */
-@Composable
-fun ScreenTitle(destination: Destination) {
-    Text(
-        stringResource(destination.label),
-        style = MaterialTheme.typography.headlineSmall,
-        modifier = Modifier.padding(dimensionResource(R.dimen.gutter)),
-    )
-}

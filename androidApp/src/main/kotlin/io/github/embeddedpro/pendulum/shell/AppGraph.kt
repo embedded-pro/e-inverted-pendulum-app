@@ -1,5 +1,7 @@
 package io.github.embeddedpro.pendulum.shell
 
+import io.github.embeddedpro.pendulum.calibration.CalibrationPort
+import io.github.embeddedpro.pendulum.calibration.RobotCalibration
 import io.github.embeddedpro.pendulum.connect.ConnectLink
 import io.github.embeddedpro.pendulum.connect.RobotConnectLink
 import io.github.embeddedpro.pendulum.drive.DriveSession
@@ -35,4 +37,5 @@ class AppGraph(
     val connectLink: ConnectLink = RobotConnectLink(link, session)
     val driveSession: DriveSession = RobotDriveSession(session)
     val tuning: TuningPort = RobotTuning(session)
+    val calibration: CalibrationPort = RobotCalibration(session)
 }

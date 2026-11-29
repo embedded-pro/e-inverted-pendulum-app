@@ -23,6 +23,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.github.embeddedpro.pendulum.R
+import io.github.embeddedpro.pendulum.calibration.CalibrationRoute
 import io.github.embeddedpro.pendulum.connect.ConnectRoute
 import io.github.embeddedpro.pendulum.drive.DriveRoute
 import io.github.embeddedpro.pendulum.tuning.TuningRoute
@@ -42,11 +43,7 @@ fun PendulumApp(graph: AppGraph) {
                 composable(Destination.CONNECT.route) { ConnectRoute(graph.radio, graph.connectLink) }
                 linkedScreen(Destination.DRIVE, shell.link, navController) { DriveRoute(graph.driveSession) }
                 linkedScreen(Destination.TUNING, shell.link, navController) { TuningRoute(graph.tuning) }
-                linkedScreen(
-                    Destination.CALIBRATION,
-                    shell.link,
-                    navController,
-                ) { ScreenTitle(Destination.CALIBRATION) }
+                linkedScreen(Destination.CALIBRATION, shell.link, navController) { CalibrationRoute(graph.calibration) }
             }
         }
     }
