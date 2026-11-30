@@ -10,7 +10,7 @@ workflow uploads the app bundle only; the listing is entered once in the Console
 | Store listing: full text         | [listing/en-us/full_description.txt](listing/en-us/full_description.txt)   |
 | Store listing: app icon          | [graphics/icon-512.png](graphics/icon-512.png), 512 × 512                  |
 | Store listing: feature graphic   | [graphics/feature-graphic.png](graphics/feature-graphic.png), 1024 × 500   |
-| Store listing: phone screenshots | Not here: capture them on a phone, see below                               |
+| Store listing: phone screenshots | [screenshots/](screenshots), 1080 × 1920, with captions                    |
 | App content: privacy policy      | [privacy-policy.md](privacy-policy.md), by its public link on `main`       |
 | App content: data safety         | [data-safety.md](data-safety.md)                                           |
 | App content: everything else     | [app-content.md](app-content.md)                                           |
@@ -25,7 +25,7 @@ workflow uploads the app bundle only; the listing is entered once in the Console
 NODE_PATH=$(npm root -g) node store/play/graphics/render.mjs
 ```
 
-It needs the Inter and Inter Display fonts. Run it after a change to the mark or a template.
+It needs the Inter and Inter Display fonts. Run it after a change to the mark, a template or a raw screenshot.
 
 | Token      | Value                       | Use                           |
 |------------|-----------------------------|-------------------------------|
@@ -37,14 +37,16 @@ It needs the Inter and Inter Display fonts. Run it after a change to the mark or
 
 ## Screenshots
 
-Play needs at least two phone screenshots. Take them from a release build on a phone, with the demo
-robot, so that no real robot is needed:
+`screenshots/` holds the five store screenshots, in upload order. `graphics/render.mjs` frames
+each file in `screenshots/raw/` with its caption, using `graphics/screenshot.html`.
 
-1. Install the release build. Link to *Pendulum demo* on the *Connect* screen.
-2. Arm the demo and drive a little, so that the gauge and the bars move.
-3. Take one screenshot of each screen: `adb exec-out screencap -p > drive.png`.
+The raw files are 1080 × 2160 captures of the debug build with the demo robot, so no robot is
+needed. To take new ones on a phone:
 
-Use *Connect* with the link details, *Drive*, *Tuning* and *Calibration*.
+1. Install the build. Link to *Pendulum demo* on the *Connect* screen.
+2. Arm the demo and hold the stick, so that the gauge and the bars move.
+3. Take one screenshot of each screen: `adb exec-out screencap -p > 1-drive.png`.
+4. Replace the files in `screenshots/raw/` and run `render.mjs`.
 
 ## What only the account owner can do
 
