@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+  <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#7CC0FF"/>
+    <stop offset="1" stop-color="#2D6BFF"/>
+  </linearGradient>
+  <linearGradient id="wheel" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFFFF"/>
+    <stop offset="1" stop-color="#C9D4E5"/>
+  </linearGradient>
+  <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+    <stop offset="0" stop-color="#3D8BFF" stop-opacity="0.45"/>
+    <stop offset="1" stop-color="#3D8BFF" stop-opacity="0"/>
+  </radialGradient>
+</defs>
+<g id="mark">
+  <circle cx="256" cy="250" r="210" fill="url(#glow)"/>
+  <path d="M 127.4 202.8 A 200 200 0 0 1 384.6 202.8" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="127.4" cy="202.8" r="7" fill="#FFFFFF" fill-opacity="0.35"/><circle cx="384.6" cy="202.8" r="7" fill="#FFFFFF" fill-opacity="0.35"/>
+  <g stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="8" stroke-linecap="round">
+    <line x1="256" y1="140" x2="256" y2="168"/>
+  </g>
+  <g transform="rotate(9 256 356)">
+    <rect x="206" y="118" width="100" height="250" rx="50" fill="url(#body)"/>
+    <rect x="226" y="150" width="60" height="26" rx="13" fill="#0B1424"/>
+    <circle cx="268" cy="163" r="7" fill="#6FF2D2"/>
+  </g>
+  <circle cx="256" cy="356" r="56" fill="url(#wheel)"/>
+  <circle cx="256" cy="356" r="22" fill="#2D6BFF"/>
+  <rect x="140" y="420" width="232" height="12" rx="6" fill="#E6ECF5" fill-opacity="0.9"/>
+</g>
+</svg>

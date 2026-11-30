@@ -17,9 +17,23 @@ workflow uploads the app bundle only; the listing is entered once in the Console
 
 ## Graphics
 
-`graphics/render.py` draws both images from the launcher artwork. Run it after a change to the
-launcher icon: `python3 store/play/graphics/render.py`. It needs Pillow and a bold TrueType font;
-pass another font path as the first argument when DejaVu Sans is not installed.
+`graphics/mark.svg` is the brand mark: a self-balancing robot that leans inside its balance arc.
+`graphics/icon.html` and `graphics/feature-graphic.html` place it on the store images.
+`graphics/render.mjs` renders both PNG files with Playwright and Chromium:
+
+```bash
+NODE_PATH=$(npm root -g) node store/play/graphics/render.mjs
+```
+
+It needs the Inter and Inter Display fonts. Run it after a change to the mark or a template.
+
+| Token      | Value                       | Use                           |
+|------------|-----------------------------|-------------------------------|
+| Background | `#14233D` to `#070A11`      | Diagonal gradient             |
+| Primary    | `#7CC0FF` to `#2D6BFF`      | Robot body, highlights        |
+| Signal     | `#6FF2D2`                   | Sensor light, status dots     |
+| Text       | `#EEF3FA`; muted `#A7B4C8`  | Name; tagline                 |
+| Type       | Inter Display Bold; Inter   | Name; body text               |
 
 ## Screenshots
 
