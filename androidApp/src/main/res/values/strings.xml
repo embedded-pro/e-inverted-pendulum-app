@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Pendulum</string>
+    <string name="app_name">Inverted Pendulum Robot</string>
     <string name="screen_connect">Connect</string>
     <string name="screen_drive">Drive</string>
     <string name="screen_tuning">Tuning</string>

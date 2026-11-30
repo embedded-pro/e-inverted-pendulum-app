@@ -1,8 +1,8 @@
-# Privacy policy: Pendulum
+# Privacy policy: Inverted Pendulum Robot
 
 Effective date: 29 November 2026.
 
-Pendulum is the operator app for the e-inverted-pendulum robot. This policy tells what the app does
+Inverted Pendulum Robot is the operator app for the e-inverted-pendulum robot. This policy tells what the app does
 with data.
 
 ## What the app collects
