@@ -27,13 +27,13 @@ NODE_PATH=$(npm root -g) node store/play/graphics/render.mjs
 
 It needs the Inter and Inter Display fonts. Run it after a change to the mark, a template or a raw screenshot.
 
-| Token      | Value                       | Use                           |
-|------------|-----------------------------|-------------------------------|
-| Background | `#14233D` to `#070A11`      | Diagonal gradient             |
-| Primary    | `#7CC0FF` to `#2D6BFF`      | Robot body, highlights        |
-| Signal     | `#6FF2D2`                   | Sensor light, status dots     |
-| Text       | `#EEF3FA`; muted `#A7B4C8`  | Name; tagline                 |
-| Type       | Inter Display Bold; Inter   | Name; body text               |
+| Token      | Value                      | Use                       |
+|------------|----------------------------|---------------------------|
+| Background | `#14233D` to `#070A11`     | Diagonal gradient         |
+| Primary    | `#7CC0FF` to `#2D6BFF`     | Robot body, highlights    |
+| Signal     | `#6FF2D2`                  | Sensor light, status dots |
+| Text       | `#EEF3FA`; muted `#A7B4C8` | Name; tagline             |
+| Type       | Inter Display Bold; Inter  | Name; body text           |
 
 ## Screenshots
 
