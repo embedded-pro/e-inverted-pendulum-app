@@ -1,4 +1,4 @@
-Pendulum is the operator app for the e-inverted-pendulum, an open-source self-balancing robot.
+Inverted Pendulum Robot is the operator app for the e-inverted-pendulum, an open-source self-balancing robot.
 
 The app links to the robot over Bluetooth Low Energy. It needs no account and no internet connection.
 

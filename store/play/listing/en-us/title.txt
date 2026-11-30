@@ -1,1 +1,1 @@
-Pendulum
+Inverted Pendulum Robot

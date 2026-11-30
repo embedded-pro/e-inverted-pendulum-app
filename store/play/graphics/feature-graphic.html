@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 1024px; height: 500px; overflow: hidden; font-family: Inter, sans-serif; }
+  .root { position: relative; width: 1024px; height: 500px; overflow: hidden;
+    background: linear-gradient(120deg, #14233D 0%, #0B1220 55%, #070A11 100%); }
+  .grid { position: absolute; inset: 0; background-size: 32px 32px;
+    background-image: linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    -webkit-mask-image: radial-gradient(ellipse 60% 90% at 28% 55%, #000 30%, transparent 75%); }
+  .mark { position: absolute; left: 40px; top: -6px; width: 500px; height: 500px; }
+  .mark svg { width: 100%; height: 100%; }
+  .text { position: absolute; left: 476px; top: 108px; width: 500px; color: #EEF3FA; }
+  h1 { margin: 0; font-family: "Inter Display", Inter, sans-serif; font-weight: 700; font-size: 56px;
+    letter-spacing: -1.8px; line-height: 1.02; }
+  p { margin: 20px 0 0; font-size: 25px; line-height: 1.35; color: #A7B4C8; }
+  .chips { display: flex; gap: 10px; margin-top: 26px; }
+  .chip { font-size: 18px; font-weight: 600; color: #DCE7F7; padding: 8px 16px; border-radius: 999px;
+    background: rgba(77, 150, 255, 0.14); border: 1px solid rgba(124, 192, 255, 0.35); }
+  .chip::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: #6FF2D2; margin-right: 9px; vertical-align: 2px; }
+</style>
+</head>
+<body>
+<div class="root">
+  <div class="grid"></div>
+  <div class="mark"><!--MARK--></div>
+  <div class="text">
+    <h1>Inverted Pendulum<br>Robot</h1>
+    <p>Drive, tune and calibrate your<br>self-balancing robot over Bluetooth.</p>
+    <div class="chips"><span class="chip">Drive</span><span class="chip">Tune</span><span class="chip">Calibrate</span></div>
+  </div>
+</div>
+</body>
+</html>
