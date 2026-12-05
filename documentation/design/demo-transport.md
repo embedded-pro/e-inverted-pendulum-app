@@ -2,9 +2,9 @@
 title: "Demo Transport Design"
 type: design
 status: draft
-version: 0.1.1
+version: 0.2.0
 component: "demo-transport"
-date: 2026-11-28
+date: 2026-12-05
 ---
 
 | Field     | Value                 |
@@ -12,9 +12,9 @@ date: 2026-11-28
 | Title     | Demo Transport Design |
 | Type      | design                |
 | Status    | draft                 |
-| Version   | 0.1.1                 |
+| Version   | 0.2.0                 |
 | Component | demo-transport        |
-| Date      | 2026-11-28            |
+| Date      | 2026-12-05            |
 
 > A simulated robot behind the transport interface of the [link manager](link-manager.md). Every
 > screen works with it and no robot: on a phone, in a store review, and in user interface tests. It
@@ -137,9 +137,9 @@ stateDiagram-v2
 
 ## Decisions
 
-| # | Decision            | Options                                       | Status                               |
-|---|---------------------|-----------------------------------------------|--------------------------------------|
-| 1 | Demo in release     | Debug only; also in release                   | decided in the roadmap: also release |
-| 2 | Where the demo runs | Shared module; Android only                   | proposed: shared, so iOS reuses it   |
-| 3 | Fault trigger       | None; full velocity for 5 s while armed       | proposed: full velocity for 5 s      |
-| 4 | Choice of transport | Demo until the real transport; a user setting | proposed: demo until step 3.4        |
+| # | Decision            | Options                                                              | Status                                       |
+|---|---------------------|----------------------------------------------------------------------|----------------------------------------------|
+| 1 | Demo in release     | Debug only; also in release                                          | decided in the roadmap: also release         |
+| 2 | Where the demo runs | Shared module; Android only                                          | proposed: shared, so iOS reuses it           |
+| 3 | Fault trigger       | None; full velocity for 5 s while armed                              | proposed: full velocity for 5 s              |
+| 4 | Choice of transport | Demo until the real transport; a user setting; demo beside the radio | decided: demo beside the radio in every scan |
