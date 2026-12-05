@@ -33,15 +33,15 @@ Out of scope: the robot's own control quality. The firmware's test plan covers i
 
 ## Set-up
 
-| Item      | Needed                                                                      |
-|-----------|-----------------------------------------------------------------------------|
-| Robot     | Firmware that publishes the protocol version (e-inverted-pendulum#104)      |
-| Phones    | One on Android 12 or later; one on Android 8 to 11                          |
-| App build | The release build, signed, from the release workflow                        |
+| Item      | Needed                                                                                                                                                                          |
+|-----------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Robot     | Firmware that publishes the protocol version (e-inverted-pendulum#104)                                                                                                          |
+| Phones    | One on Android 12 or later; one on Android 8 to 11                                                                                                                              |
+| App build | The release build, signed, from the release workflow                                                                                                                            |
 | Bench     | Firmware flashing and phone install: [bench set-up](https://github.com/embedded-pro/e-inverted-pendulum/blob/main/documentation/verification_and_validation/app-bench-setup.md) |
-| Transport | The Bluetooth transport (roadmap step 3.4); the demo for D-checks           |
-| Space     | A flat floor of at least 3 m × 3 m; a person who can catch the robot        |
-| Record    | For each check: pass or fail, phone, firmware version, a note for each fail |
+| Transport | The Bluetooth transport (roadmap step 3.4); the demo for D-checks                                                                                                               |
+| Space     | A flat floor of at least 3 m × 3 m; a person who can catch the robot                                                                                                            |
+| Record    | For each check: pass or fail, phone, firmware version, a note for each fail                                                                                                     |
 
 Run each check on both phones unless the check names one. A check passes only when every expected
 result is seen.
