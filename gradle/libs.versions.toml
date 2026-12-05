@@ -2,6 +2,7 @@
 agp = "9.5.3"
 kotlin = "2.4.21"
 coroutines = "1.11.0"
+kable = "0.46.0"
 compose-bom = "2026.11.01"
 activity-compose = "1.13.0"
 lifecycle = "2.11.1"
@@ -17,6 +18,7 @@ android-minSdk = "26"
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+kable-core = { module = "com.juul.kable:kable-core", version.ref = "kable" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
