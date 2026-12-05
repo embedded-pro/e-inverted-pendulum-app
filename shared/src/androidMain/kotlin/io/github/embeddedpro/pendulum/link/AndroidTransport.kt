@@ -11,20 +11,22 @@ import com.juul.kable.Peripheral
 import com.juul.kable.Scanner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 private const val LARGEST_MTU = 517
 
 /**
- * The Android Bluetooth radio behind the transport interface.
- * Each connection runs in a child of [scope] until it ends.
+ * The Android Bluetooth radio behind the transport interface. It lives as long as the process,
+ * so its radio-state receiver stays registered. Each connection runs in a child of [scope] until it ends.
  */
 class AndroidTransport(
     context: Context,
@@ -54,7 +56,8 @@ class AndroidTransport(
         }
     }
 
-    // A scan the platform refuses (permission withdrawn, radio off) ends the flow; availability reports the cause.
+    // A scan the platform refuses ends the flow. The connect screen asks for the permission before each scan,
+    // and availability reports a radio that is off.
     @OptIn(ExperimentalUuidApi::class)
     override fun scan(service: String): Flow<Advertisement> =
         Scanner { filters { match { services = listOf(Uuid.parse(service)) } } }
@@ -63,15 +66,29 @@ class AndroidTransport(
             .catch { failure -> if (failure is CancellationException) throw failure }
 
     override suspend fun connect(address: String): TransportResult<Connection> {
-        val device =
-            adapter?.getRemoteDevice(address) ?: return TransportResult.Failure(TransportError.OPERATION_FAILED)
+        if (adapter == null || !BluetoothAdapter.checkBluetoothAddress(address)) {
+            return TransportResult.Failure(TransportError.OPERATION_FAILED)
+        }
+        val device = adapter.getRemoteDevice(address)
         val peripheral = Peripheral(device) { mtu = LARGEST_MTU } as AndroidPeripheral
-        val connection = AndroidConnection(address, peripheral, Bonding(appContext, device), scope)
-        return when (val opened = connection.open()) {
-            is TransportResult.Success -> TransportResult.Success(connection)
-            is TransportResult.Failure -> {
-                connection.disconnect()
-                opened
+        try {
+            peripheral.connect()
+        } catch (cancelled: CancellationException) {
+            release(peripheral)
+            throw cancelled
+        } catch (failure: Exception) {
+            release(peripheral)
+            return TransportResult.Failure(AndroidConnection.errorOf(failure))
+        }
+        return TransportResult.Success(AndroidConnection(address, peripheral, Bonding(appContext, device), scope))
+    }
+
+    private suspend fun release(peripheral: AndroidPeripheral) {
+        withContext(NonCancellable) {
+            try {
+                peripheral.disconnect()
+            } finally {
+                peripheral.close()
             }
         }
     }
