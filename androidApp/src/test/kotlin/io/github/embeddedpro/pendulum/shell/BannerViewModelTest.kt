@@ -250,7 +250,7 @@ class BannerViewModelTest {
             link(LinkState.Reconnecting(ADDRESS, attempt = 2))
             runCurrent()
 
-            assertEquals(LinkBanner.Reconnecting(2), viewModel.state.value.link)
+            assertEquals(LinkBanner.Reconnecting(2, balancing = false), viewModel.state.value.link)
         }
 
     @Test
@@ -265,7 +265,7 @@ class BannerViewModelTest {
             link(LinkState.Connecting(ADDRESS))
             runCurrent()
 
-            assertEquals(LinkBanner.Reconnecting(1), viewModel.state.value.link)
+            assertEquals(LinkBanner.Reconnecting(1, balancing = false), viewModel.state.value.link)
         }
 
     @Test
@@ -465,5 +465,40 @@ class BannerViewModelTest {
                 viewModel.state.value.fault
                     ?.cause,
             )
+        }
+
+    @Test
+    fun reconnectingWhileArmedSaysTheRobotKeepsBalancing() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            link(READY)
+            mode(
+                ModeState(
+                    Coded.Known(RobotMode.ARMED),
+                    Coded.Known(FaultCause.NONE),
+                    null,
+                    Coded.Known(CommandOutcome.NONE_YET),
+                ),
+            )
+            runCurrent()
+
+            link(LinkState.Reconnecting(ADDRESS, attempt = 1))
+            runCurrent()
+
+            assertEquals(LinkBanner.Reconnecting(1, balancing = true), viewModel.state.value.link)
+        }
+
+    @Test
+    fun reconnectingInFaultSaysTheRobotStaysInItsMode() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            link(READY)
+            mode(fault(FaultCause.SELF_TEST_FAILED.code))
+            runCurrent()
+
+            link(LinkState.Reconnecting(ADDRESS, attempt = 1))
+            runCurrent()
+
+            assertEquals(LinkBanner.Reconnecting(1, balancing = false), viewModel.state.value.link)
         }
 }

@@ -2,9 +2,9 @@
 title: "Link Manager Design"
 type: design
 status: draft
-version: 0.4.0
+version: 0.5.0
 component: "link-manager"
-date: 2026-11-28
+date: 2026-12-06
 ---
 
 | Field     | Value               |
@@ -12,9 +12,9 @@ date: 2026-11-28
 | Title     | Link Manager Design |
 | Type      | design              |
 | Status    | draft               |
-| Version   | 0.4.0               |
+| Version   | 0.5.0               |
 | Component | link-manager        |
-| Date      | 2026-11-28          |
+| Date      | 2026-12-06          |
 
 > Owns the radio link to one robot: finding it, connecting, checking it, pairing, and keeping the link
 > up. It moves bytes and reports state. It never decides what the bytes mean; the
@@ -116,8 +116,9 @@ side. A late reply to an earlier request is ignored. A request without a matchin
 with a timeout and is not retried; the operator decides. A caller that gives up still holds the queue
 until its reply or timeout, so the next request never reaches the robot while it sends a reply.
 
-Each request enables notifications for its own reply before it writes, so the reply cannot be missed.
-This costs one extra exchange with the robot per request, which suits requests made by the operator.
+The first request enables notifications before it writes, so the reply cannot be missed. Notifications
+then stay on until the link ends, and the next request enables them again. A reply left over from an
+earlier request is dropped before each write.
 
 ---
 
