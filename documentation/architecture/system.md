@@ -2,9 +2,9 @@
 title: "System Architecture"
 type: architecture
 status: draft
-version: 0.2.0
+version: 0.3.0
 component: "system"
-date: 2026-11-28
+date: 2026-12-05
 ---
 
 | Field     | Value               |
@@ -12,9 +12,9 @@ date: 2026-11-28
 | Title     | System Architecture |
 | Type      | architecture        |
 | Status    | draft               |
-| Version   | 0.2.0               |
+| Version   | 0.3.0               |
 | Component | system              |
-| Date      | 2026-11-28          |
+| Date      | 2026-12-05          |
 
 > Architecture of the operator app for the e-inverted-pendulum robot. The app connects to one
 > robot over Bluetooth Low Energy. It drives the robot, shows its telemetry and changes its tuning
@@ -77,6 +77,8 @@ graph TD
 | Link manager          | shared     | Scan, connect, pair, negotiate the MTU, reconnect           |
 | Motion command sender | shared     | Send setpoints at a fixed rate while the operator drives    |
 | Telemetry stream      | shared     | Publish decoded telemetry samples to the UI                 |
+| Bluetooth transport   | shared     | Android radio through Kable, plus Android bonding           |
+| Demo transport        | shared     | A simulated robot beside the real ones in every scan        |
 
 ---
 
@@ -127,9 +129,10 @@ sequenceDiagram
 
 ## Decisions
 
-| # | Decision                    | Options                                             | Status                                              |
-|---|-----------------------------|-----------------------------------------------------|-----------------------------------------------------|
-| 1 | Language and code sharing   | Android-only Kotlin; Kotlin Multiplatform; Flutter  | decided: Kotlin Multiplatform                       |
-| 2 | Android UI toolkit          | Jetpack Compose; Android views                      | decided: Jetpack Compose                            |
-| 3 | Distribution                | Google Play; side-loaded APK                        | decided: Google Play, production                    |
-| 4 | Screen state and navigation | AndroidX ViewModel and Navigation Compose; own code | proposed: AndroidX ViewModel and Navigation Compose |
+| # | Decision                    | Options                                             | Status                                                                                                                  |
+|---|-----------------------------|-----------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
+| 1 | Language and code sharing   | Android-only Kotlin; Kotlin Multiplatform; Flutter  | decided: Kotlin Multiplatform                                                                                           |
+| 2 | Android UI toolkit          | Jetpack Compose; Android views                      | decided: Jetpack Compose                                                                                                |
+| 3 | Distribution                | Google Play; side-loaded APK                        | decided: Google Play, production                                                                                        |
+| 4 | Screen state and navigation | AndroidX ViewModel and Navigation Compose; own code | proposed: AndroidX ViewModel and Navigation Compose                                                                     |
+| 5 | BLE library                 | Kable; Nordic BLE; Android framework only           | decided: Kable ([roadmap](../roadmap.md) decision 1); bonding through the Android framework, which Kable does not cover |

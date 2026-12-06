@@ -12,6 +12,7 @@ import io.github.embeddedpro.pendulum.protocol.TuningBody
 import io.github.embeddedpro.pendulum.protocol.TuningReply
 import io.github.embeddedpro.pendulum.protocol.TuningRequest
 import io.github.embeddedpro.pendulum.protocol.TuningStatus
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -22,9 +23,10 @@ import kotlinx.coroutines.sync.withLock
  */
 class TuningService internal constructor(
     link: LinkDataPath,
+    scope: CoroutineScope,
     private val usable: () -> Boolean,
 ) {
-    private val queue = RequestQueue(link, CharacteristicId(RobotService.service, RobotService.tuning))
+    private val queue = RequestQueue(link, CharacteristicId(RobotService.service, RobotService.tuning), scope)
     private val operation = Mutex()
 
     /** Describes each strategy from index 0 until the count the robot reports. */

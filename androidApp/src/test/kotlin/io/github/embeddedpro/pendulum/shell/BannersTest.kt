@@ -69,7 +69,7 @@ class BannersTest {
 
     @Test
     fun reconnectingShowsTheAttempt() {
-        show(BannerState(fault = null, link = LinkBanner.Reconnecting(2)))
+        show(BannerState(fault = null, link = LinkBanner.Reconnecting(2, balancing = true)))
 
         compose
             .onNodeWithText("The link was lost. Reconnecting, attempt 2. The robot keeps balancing in place.")
@@ -77,8 +77,17 @@ class BannersTest {
     }
 
     @Test
+    fun reconnectingWithoutBalancingSaysTheRobotStaysInItsMode() {
+        show(BannerState(fault = null, link = LinkBanner.Reconnecting(2, balancing = false)))
+
+        compose
+            .onNodeWithText("The link was lost. Reconnecting, attempt 2. The robot stays in its mode.")
+            .assertExists()
+    }
+
+    @Test
     fun stopEndsTheReconnection() {
-        show(BannerState(fault = null, link = LinkBanner.Reconnecting(2)))
+        show(BannerState(fault = null, link = LinkBanner.Reconnecting(2, balancing = true)))
 
         compose.onNodeWithText("Stop").performClick()
 

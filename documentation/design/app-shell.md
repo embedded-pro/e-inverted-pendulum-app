@@ -2,9 +2,9 @@
 title: "App Shell Design"
 type: design
 status: draft
-version: 0.1.3
+version: 0.2.0
 component: "app-shell"
-date: 2026-11-28
+date: 2026-12-05
 ---
 
 | Field     | Value            |
@@ -12,9 +12,9 @@ date: 2026-11-28
 | Title     | App Shell Design |
 | Type      | design           |
 | Status    | draft            |
-| Version   | 0.1.3            |
+| Version   | 0.2.0            |
 | Component | app-shell        |
-| Date      | 2026-11-28       |
+| Date      | 2026-12-05       |
 
 > The frame around the screens: it builds the parts of the app once, moves between the screens, tells
 > the [robot session](robot-session.md) when the app leaves or enters the foreground, and gets the
@@ -46,8 +46,10 @@ Each screen gets a state holder that survives a configuration change. The state 
 robot session and gives the screen one immutable state. The screen sends the operator's actions back
 to the state holder. A screen holds no state of its own that matters after a rotation.
 
-The transport under the link manager is chosen once, at start-up. Until the real Bluetooth transport
-exists ([roadmap](../roadmap.md), step 3.4), the app uses the [demo transport](demo-transport.md).
+The transport under the link manager is built once, at start-up. It is the platform Bluetooth radio
+with the [demo transport](demo-transport.md) beside it: a scan lists the real robots and the demo robot,
+and the operator's choice selects the transport for the connection. The radio's availability applies
+to both.
 
 ### Part B — Navigation
 

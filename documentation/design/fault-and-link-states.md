@@ -2,9 +2,9 @@
 title: "Fault and Link States Design"
 type: design
 status: draft
-version: 0.1.1
+version: 0.2.0
 component: "fault-and-link-states"
-date: 2026-11-29
+date: 2026-12-06
 ---
 
 | Field     | Value                        |
@@ -12,9 +12,9 @@ date: 2026-11-29
 | Title     | Fault and Link States Design |
 | Type      | design                       |
 | Status    | draft                        |
-| Version   | 0.1.1                        |
+| Version   | 0.2.0                        |
 | Component | fault-and-link-states        |
-| Date      | 2026-11-29                   |
+| Date      | 2026-12-06                   |
 
 > Two banners that every screen shows: one for a latched robot fault and one for a lost link. They
 > read the [robot session](robot-session.md) state and sit below the top bar of the
@@ -29,7 +29,7 @@ date: 2026-11-29
 - Sending *Clear fault* when the operator asks, and showing the robot's answer.
 - Showing, on every screen, that the link was lost and that the app reconnects.
 - Letting the operator stop the reconnection.
-- Saying that the robot keeps balancing in place while the link is lost.
+- Saying what the robot does while the link is lost, from its last reported mode.
 
 ---
 
@@ -56,8 +56,15 @@ be armed again. The banner goes when the robot no longer reports *fault*.
 
 ### Part B — Link-loss banner
 
-While the link is *reconnecting*, a banner says that the link was lost, gives the attempt number, and
-says that the robot keeps balancing in place. It has a *Stop* control, which ends the reconnection.
+While the link is *reconnecting*, a banner says that the link was lost and gives the attempt number.
+The robot keeps its mode on link loss. The banner states this from the last mode the robot reported:
+
+| Last mode | Banner adds                        |
+|-----------|------------------------------------|
+| Armed     | The robot keeps balancing in place |
+| Any other | The robot stays in its mode        |
+
+The banner has a *Stop* control, which ends the reconnection.
 When the link becomes ready again, the banner goes and the screens load again as their own designs say.
 
 When a link that was ready ends in a failure, for example a reconnection that the version check

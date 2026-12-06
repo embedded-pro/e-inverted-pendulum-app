@@ -49,7 +49,7 @@ fun Banners(
         when (val link = state.link) {
             is LinkBanner.Reconnecting ->
                 BannerCard(
-                    stringResource(R.string.banner_reconnecting, link.attempt),
+                    stringResource(reconnectingText(link.balancing), link.attempt),
                     R.string.stop,
                     events.onStopReconnecting,
                 )
@@ -101,6 +101,10 @@ private fun BannerCard(
         }
     }
 }
+
+@StringRes
+private fun reconnectingText(balancing: Boolean): Int =
+    if (balancing) R.string.banner_reconnecting_balancing else R.string.banner_reconnecting_holding
 
 @StringRes
 private fun causeText(cause: FaultCause): Int =

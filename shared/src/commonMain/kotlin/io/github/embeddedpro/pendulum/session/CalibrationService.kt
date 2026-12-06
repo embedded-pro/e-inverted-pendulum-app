@@ -16,6 +16,7 @@ import io.github.embeddedpro.pendulum.protocol.RobotService
 import io.github.embeddedpro.pendulum.protocol.WheelGeometry
 import io.github.embeddedpro.pendulum.protocol.WheelSide
 import io.github.embeddedpro.pendulum.protocol.WheelSign
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -26,9 +27,10 @@ import kotlinx.coroutines.sync.withLock
  */
 class CalibrationService internal constructor(
     link: LinkDataPath,
+    scope: CoroutineScope,
     private val usable: () -> Boolean,
 ) {
-    private val queue = RequestQueue(link, CharacteristicId(RobotService.service, RobotService.calibration))
+    private val queue = RequestQueue(link, CharacteristicId(RobotService.service, RobotService.calibration), scope)
     private val operation = Mutex()
 
     /** Every calibration value. */

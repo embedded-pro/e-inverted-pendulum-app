@@ -48,10 +48,10 @@ class RobotSession(
     val state: StateFlow<SessionState> = mutableState.asStateFlow()
 
     /** Strategies and parameters; refused before sending when tuning is not usable. */
-    val tuning = TuningService(link) { ProtocolFeature.TUNING in mutableState.value.features }
+    val tuning = TuningService(link, scope) { ProtocolFeature.TUNING in mutableState.value.features }
 
     /** Calibration values; refused before sending when calibration is not usable. */
-    val calibration = CalibrationService(link) { ProtocolFeature.CALIBRATION in mutableState.value.features }
+    val calibration = CalibrationService(link, scope) { ProtocolFeature.CALIBRATION in mutableState.value.features }
 
     init {
         scope.launch { link.state.collectLatest(::follow) }

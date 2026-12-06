@@ -35,8 +35,10 @@ data class FaultBanner(
 )
 
 sealed interface LinkBanner {
+    /** [balancing]: the robot last reported *armed*, so it keeps balancing in place. */
     data class Reconnecting(
         val attempt: Int,
+        val balancing: Boolean,
     ) : LinkBanner
 
     /** A link that was ready ended in [failure]. */
@@ -96,7 +98,7 @@ class BannerViewModel(
     fun onStopReconnecting() = port.stopReconnecting()
 }
 
-private fun Local.after(session: SessionState): Local = withFault(session).withLink(session.link)
+private fun Local.after(session: SessionState): Local = withFault(session).withLink(session)
 
 private fun Local.withFault(session: SessionState): Local {
     val mode = session.mode
@@ -114,15 +116,20 @@ private fun Local.withFault(session: SessionState): Local {
     }
 }
 
-private fun Local.withLink(link: LinkState): Local =
-    when (link) {
+private fun Local.withLink(session: SessionState): Local =
+    when (val link = session.link) {
         is LinkState.Ready -> copy(link = null, hadReady = true, inReconnect = false)
-        is LinkState.Reconnecting -> copy(link = LinkBanner.Reconnecting(link.attempt), inReconnect = true)
+        is LinkState.Reconnecting -> copy(link = reconnecting(link.attempt, session), inReconnect = true)
         is LinkState.Idle -> copy(link = endedBanner(link.failure), hadReady = false, inReconnect = false)
         LinkState.Scanning, is LinkState.Unavailable -> copy(link = null, hadReady = false, inReconnect = false)
         is LinkState.Connecting, is LinkState.Checking, is LinkState.Pairing, is LinkState.Negotiating ->
             if (inReconnect) this else copy(link = null, hadReady = false)
     }
+
+private fun reconnecting(
+    attempt: Int,
+    session: SessionState,
+): LinkBanner = LinkBanner.Reconnecting(attempt, session.mode?.mode == Coded.Known(RobotMode.ARMED))
 
 /** A failure counts only for a link that was ready, the one the operator was using. */
 private fun Local.endedBanner(failure: LinkFailure?): LinkBanner? =
