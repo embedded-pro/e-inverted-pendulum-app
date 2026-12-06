@@ -59,10 +59,10 @@ be armed again. The banner goes when the robot no longer reports *fault*.
 While the link is *reconnecting*, a banner says that the link was lost and gives the attempt number.
 The robot keeps its mode on link loss. The banner states this from the last mode the robot reported:
 
-| Last mode     | Banner adds                        |
-|---------------|------------------------------------|
-| Armed         | The robot keeps balancing in place |
-| Any other     | The robot stays in its mode        |
+| Last mode | Banner adds                        |
+|-----------|------------------------------------|
+| Armed     | The robot keeps balancing in place |
+| Any other | The robot stays in its mode        |
 
 The banner has a *Stop* control, which ends the reconnection.
 When the link becomes ready again, the banner goes and the screens load again as their own designs say.
