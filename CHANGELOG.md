@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.1.0](https://github.com/embedded-pro/e-inverted-pendulum-app/compare/v1.0.0...v1.1.0) (2026-12-06)
+
+
+### Features
+
+* Connect to the robot over Bluetooth with a Kable transport ([fc52766](https://github.com/embedded-pro/e-inverted-pendulum-app/commit/fc52766b9e6fa2a50807b2e6f89706551c1879f0))
+* Connect to the robot over Bluetooth with a Kable transport ([45acd87](https://github.com/embedded-pro/e-inverted-pendulum-app/commit/45acd87e3d428b83d9f6bec64dea7ba6013c59a3))
+
+
+### Bug Fixes
+
+* Keep request notifications on per link; reconnect banner follows the mode ([075ef5c](https://github.com/embedded-pro/e-inverted-pendulum-app/commit/075ef5c5ab43b2561c48c1561c5c609d3b4ad9aa))
+* Release a cancelled connect and harden the Android transport ([7efd740](https://github.com/embedded-pro/e-inverted-pendulum-app/commit/7efd740d78fe002264b7e2031b318bc7f0018a6f))
+
 ## 1.0.0 (2026-11-30)
 
 
